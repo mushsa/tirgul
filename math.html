@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>תרגול מהיר במתמטיקה</title>
-<meta name="robots" content="noindex"><meta name="claude:search" content="אפליקציית תרגול במתמטיקה לכיתה ה, בעברית, מותאמת לטלפון. בוחרים סיבוב קצר של חמש שאלות במספרים טבעיים, שברים, גיאומטריה או חקר נתונים, עונים ומקבלים מיד משוב, רמזים ופתרון. הדף שומר במכשיר כוכבים והתקדמות. תרגול לקראת מבחן אמצע שנה, חידון מתמטיקה, כרטיסיות תרגול.">
+<meta name="robots" content="noindex"><meta name="claude:search" content="אפליקציית תרגול במתמטיקה לכיתה ה, בעברית, מותאמת לטלפון. בוחרים סיבוב קצר של חמש שאלות במספרים טבעיים, שברים, גיאומטריה או חקר נתונים, עונים ומקבלים מיד משוב, רמזים ופתרון, או פותחים מבחן חדש עם שאלות חדשות וציון בסוף. הדף שומר במכשיר כוכבים והתקדמות. תרגול לקראת מבחן אמצע שנה, חידון מתמטיקה, כרטיסיות תרגול.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Rubik:wght@500;700&display=swap">
 <style>
@@ -222,6 +222,22 @@ body{margin:0;font-size:18px}
 .done .starrow .off{color:var(--surface-2)}
 .muted{color:var(--muted)}
 .input{max-width:100%}
+.examcard{background:var(--surface);border-radius:24px;padding:18px 16px;display:flex;flex-direction:column;gap:12px}
+.examcard h3{margin:0;font-family:var(--font-display);font-size:1.2rem}
+.examcard p{margin:0;font-size:.95rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two .btn{padding:0 10px;font-size:.98rem;min-height:56px;line-height:1.2;text-align:center}
+.rowbtn.white{background:var(--bg);border:1px solid var(--line)}
+.toggle{display:flex;align-items:center;gap:12px;text-align:right;padding:12px 14px;border-radius:16px;background:var(--bg);border:2px solid var(--line);width:100%;line-height:1.3}
+.toggle .box{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;color:transparent}
+.toggle.on{border-color:var(--accent);background:var(--accent-soft)}
+.toggle.on .box{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.count{font-family:var(--font-display)}
+.pbar{height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.jump{display:flex;flex-wrap:wrap;gap:8px}
+.rev{gap:12px}
+.rev .opt{min-height:48px;padding:8px 12px}
 </style>
 </head>
 <body>
@@ -1843,6 +1859,7 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
   const ROUND = 5;
   const CFG = Object.assign({ key: 'mathPractice.v1', title: 'תרגול מהיר במתמטיקה', retry: 'קראי את הרמז ובדקי את החישוב.',
     topics: { numbers: 'מספרים טבעיים', fractions: 'שברים', geometry: 'גיאומטריה', data: 'חקר נתונים' },
+    exam: { numbers: 7, fractions: 7, geometry: 5, data: 1 }, notebookOption: true,
     pool: () => [...G5_MID_C, ...G5_MID_B, ...G5_MID, ...G5_MATH_1] }, window.PRACTICE || {});
   const KEY = CFG.key;
   const TOPIC_NAMES = CFG.topics; const TOPIC_ORDER = Object.keys(TOPIC_NAMES);
@@ -1857,8 +1874,8 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
   const byId = Object.fromEntries(POOL.map(d => [d.id, d]));
 
   /* progress lives in this browser only */
-  let save = { stars: 0, rounds: 0, kinds: {} };
-  try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && typeof raw === 'object') save = { stars: raw.stars | 0, rounds: raw.rounds | 0, kinds: raw.kinds || {} }; } catch {}
+  let save = { stars: 0, rounds: 0, kinds: {}, exam: null, lastExam: null, noNotebook: false };
+  try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && typeof raw === 'object') save = { stars: raw.stars | 0, rounds: raw.rounds | 0, kinds: raw.kinds || {}, exam: raw.exam || null, lastExam: raw.lastExam || null, noNotebook: !!raw.noNotebook }; } catch {}
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
   const kind = id => save.kinds[id] || (save.kinds[id] = { r: 0, w: 0, miss: false });
 
@@ -1885,6 +1902,85 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
     return { mode, idx: 0, items: chosen.map(d => ({ id: d.id, seed: newId(), tries: 0, hints: 0, done: false, ok: false, ans: null })) };
   }
 
+  /* ---- exam: a fresh set of questions each time, no hints and no feedback until it is handed in ---- */
+  const EXAM_SIZE = Object.values(CFG.exam).reduce((a, b) => a + b, 0);
+  const LEVEL_MIX = { same: { 1: 0.2, 3: 0.25 }, hard: { 1: 0, 3: 0.6 } }; /* share of easy and of hard questions in each topic; the rest are medium */
+  const LEVEL_NAMES = { same: 'באותה רמה', hard: 'ברמה גבוהה יותר' };
+  const rand = arr => arr.slice().map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  function pickExam(level, noNotebook){
+    const mix = LEVEL_MIX[level] || LEVEL_MIX.same; const chosen = [];
+    for (const t of TOPIC_ORDER) {
+      const n = CFG.exam[t] || 0; if (!n) continue;
+      let defs = POOL.filter(d => d.topic === t && !(noNotebook && d.notebook)); if (!defs.length) defs = POOL.filter(d => d.topic === t);
+      const want = { 1: Math.round(n * mix[1]), 3: Math.round(n * mix[3]) }; want[2] = n - want[1] - want[3];
+      const got = [];
+      for (const lv of [3, 2, 1]) got.push(...rand(defs.filter(d => d.level === lv)).slice(0, want[lv]));
+      /* a level ran short: fill from the kinds not used yet, harder ones first in a hard exam, medium ones first otherwise */
+      const order = level === 'hard' && defs.some(d => d.level >= 2) ? [3, 2] : [2, 3, 1]; /* a hard exam takes no easy kinds while harder ones exist */
+      for (const lv of order) for (const d of rand(defs.filter(d => d.level === lv))) { if (got.length >= n) break; if (!got.includes(d)) got.push(d); }
+      /* the topic has fewer kinds than questions: repeat kinds, each repeat gets new numbers or words */
+      const again = level === 'hard' && defs.some(d => d.level >= 2) ? defs.filter(d => d.level >= 2) : defs;
+      while (got.length < n) got.push(...rand(again).slice(0, n - got.length));
+      got.sort((a, b) => a.level - b.level); chosen.push(...got);
+    }
+    /* a repeated kind must not come out as the very same question */
+    const items = []; const seenQ = new Set(); const sig = it => { const q = makeQ(it); return it.id + '|' + q.text + '|' + (q.listen || '') + '|' + (q.svg || ''); };
+    for (const d of chosen) { let it = { id: d.id, seed: newId(), ans: null }; for (let t = 0; t < 25 && seenQ.has(sig(it)); t++) it = { id: d.id, seed: newId(), ans: null }; seenQ.add(sig(it)); items.push(it); }
+    return { level, noNotebook: !!noNotebook, idx: 0, startedAt: Date.now(), items, result: null };
+  }
+  const examAnswered = ex => ex.items.filter(it => grade(makeQ(it), it.ans).answered).length;
+  function submitExam(ex){
+    let pts = 0, max = 0, right = 0;
+    for (const it of ex.items) { const q = makeQ(it); const p = LEVEL_POINTS[q.level] || 4; max += p; const ok = grade(q, it.ans).correct; it.ok = ok; const k = kind(it.id); if (ok) { pts += p; right++; k.r++; k.miss = false; } else { k.w++; k.miss = true; } }
+    ex.result = { score: Math.round(100 * pts / max), right, n: ex.items.length, at: Date.now() };
+    save.stars += right; save.lastExam = { score: ex.result.score, level: ex.level, noNotebook: ex.noNotebook, at: ex.result.at }; persist();
+  }
+  function examCard(){
+    const ex = save.exam; const open = ex && !ex.result;
+    const pend = state.confirmNew;
+    return `<div class="examcard">
+      <h3>מבחן חדש</h3><p class="muted">${EXAM_SIZE} שאלות חדשות בכל פעם, בלי רמזים. הציון מופיע רק בסוף.</p>
+      ${open ? `<button class="rowbtn white" data-act="examResume"><span><b>להמשיך את המבחן שהתחלת</b><br><small class="muted">ענית על ${examAnswered(ex)} מתוך ${ex.items.length} שאלות</small></span><span class="pill accent">המשך</span></button>` : ''}
+      ${CFG.notebookOption ? `<button class="toggle ${save.noNotebook ? 'on' : ''}" data-act="nb" role="switch" aria-checked="${save.noNotebook}"><span class="box">${ICON_MARK}</span><span>בלי חישובים במחברת<br><small class="muted">רק שאלות שאפשר לפתור בראש</small></span></button>` : ''}
+      ${pend ? `<div class="feedback bad"><b>להתחיל מבחן חדש במקום המבחן שהתחלת?</b><div class="muted" style="font-size:.95rem">התשובות שכבר סימנת במבחן הקודם יימחקו.</div><div class="two"><button class="btn secondary" data-act="examNo">לא, להשאיר</button><button class="btn primary" data-act="examNew" data-level="${pend}" data-sure="1">כן, מבחן חדש</button></div></div>`
+        : `<div class="two"><button class="btn primary" data-act="examNew" data-level="same">${LEVEL_NAMES.same}</button><button class="btn secondary" data-act="examNew" data-level="hard">${LEVEL_NAMES.hard}</button></div>`}
+      ${save.lastExam ? `<small class="muted">הציון במבחן האחרון: <b class="ltr">${save.lastExam.score}</b></small>` : ''}
+    </div>`;
+  }
+  function viewExam(){
+    const ex = save.exam; const it = ex.items[ex.idx]; const q = makeQ(it); const n = ex.items.length; const last = ex.idx === n - 1;
+    return `<div class="pwrap">
+      <div class="phead"><button class="btn ghost sm" data-act="home" aria-label="לצאת מהמבחן ולהמשיך אחר כך">יציאה</button><b class="count">שאלה <span class="ltr">${ex.idx + 1}</span> מתוך <span class="ltr">${n}</span></b></div>
+      <div class="pbar" aria-hidden="true"><i style="width:${Math.round(100 * (ex.idx + 1) / n)}%"></i></div>
+      <div class="question"><div class="qhead"><span class="pill accent">${TOPIC_NAMES[q.topic]}</span>${q.notebook ? `<span class="notebook">${ICON_PENCIL}${NOTE}</span>` : ''}</div>
+        <div class="qtext">${q.text}</div>${q.svg ? `<div class="figure">${q.svg}</div>` : ''}${typeof listenHtml === 'function' ? listenHtml(q) : ''}${answerUi(q, { done: false, ans: it.ans })}</div>
+      <div class="bar"><div class="in"><button class="btn secondary hintbtn" data-act="examPrev" ${ex.idx === 0 ? 'disabled' : ''}>הקודמת</button><button class="btn primary" data-act="${last ? 'examEnd' : 'examNext'}">${last ? 'לסיום המבחן' : 'הבאה'}</button></div></div>
+    </div>`;
+  }
+  function viewExamEnd(){
+    const ex = save.exam; const n = ex.items.length; const done = examAnswered(ex); const open = ex.items.map((it, i) => grade(makeQ(it), it.ans).answered ? 0 : i + 1).filter(Boolean);
+    return `<div class="pwrap done">
+      <h2 style="margin:0;font-family:var(--font-display)">להגיש את המבחן?</h2>
+      <p style="margin:0">ענית על <span class="ltr">${done}</span> מתוך <span class="ltr">${n}</span> שאלות.</p>
+      ${open.length ? `<div class="feedback bad" style="text-align:right"><b>${open.length === 1 ? 'נשארה שאלה אחת בלי תשובה' : 'נשארו ' + open.length + ' שאלות בלי תשובה'}</b><div class="jump">${open.map(i => `<button class="btn secondary sm" data-act="examGo" data-i="${i - 1}"><span class="ltr">${i}</span></button>`).join('')}</div></div>` : '<p class="muted" style="margin:0">אחרי ההגשה תראי את הציון ואת הפתרונות.</p>'}
+      <div class="bar"><div class="in"><button class="btn secondary" data-act="examResume">לחזור למבחן</button><button class="btn primary" data-act="examSubmit">להגיש</button></div></div>
+    </div>`;
+  }
+  function viewExamDone(){
+    const ex = save.exam; const r = ex.result;
+    const msg = r.score >= 90 ? 'מצוין! עבודה נהדרת.' : r.score >= 75 ? 'יפה מאוד! רוב התשובות נכונות.' : r.score >= 55 ? 'עבודה טובה. כדאי לעבור על הפתרונות של מה שלא הצליח.' : 'זה היה מבחן קשה. עברי על הפתרונות, ותרגלי את הנושאים האלה בסיבובים קצרים.';
+    const rows = ex.items.map((it, i) => { const q = makeQ(it); const answered = grade(q, it.ans).answered;
+      return `<div class="question rev"><div class="qhead"><b>שאלה <span class="ltr">${i + 1}</span></b><span class="pill ${it.ok ? 'ok' : 'warn'}">${it.ok ? 'נכון' : answered ? 'לא נכון' : 'בלי תשובה'}</span></div>
+        <div class="qtext">${q.text}</div>${q.svg ? `<div class="figure">${q.svg}</div>` : ''}${typeof listenHtml === 'function' ? listenHtml(q) : ''}${answerUi(q, { done: true, ans: it.ans })}
+        ${it.ok ? '' : `<div class="feedback bad"><b>התשובה הנכונה: ${q.type === 'num' || q.type === 'frac' || q.type === 'str' ? `<span class="ltr">${esc(correctToText(q))}</span>` : esc(correctToText(q))}</b><div>${q.solution}</div></div>`}</div>`; }).join('');
+    return `<div class="pwrap">
+      <div class="done" style="padding-top:3vh;display:flex;flex-direction:column;gap:10px"><div class="muted">הציון שלך</div><div class="big"><span class="ltr">${r.score}</span></div>
+        <p style="margin:0"><span class="ltr">${r.right}</span> תשובות נכונות מתוך <span class="ltr">${r.n}</span>. ${msg}</p><small class="muted">מבחן ${LEVEL_NAMES[ex.level]}${ex.noNotebook ? ', בלי חישובים במחברת' : ''}</small></div>
+      <h3 style="margin:8px 0 0;font-family:var(--font-display)">השאלות והפתרונות</h3>${rows}
+      <div class="bar"><div class="in"><button class="btn secondary" data-act="home">לדף הראשי</button><button class="btn primary" data-act="examNew" data-level="${ex.level}">מבחן חדש</button></div></div>
+    </div>`;
+  }
+
   function topicStats(t){ const defs = POOL.filter(d => d.topic === t); const got = defs.filter(d => { const k = save.kinds[d.id]; return k && k.r > 0 && !k.miss; }).length; return { got, all: defs.length }; }
 
   function viewHome(){
@@ -1894,6 +1990,7 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
       <div class="hero"><h2>יש לך כמה דקות?</h2><p>סיבוב אחד הוא חמש שאלות. אפשר לעצור באמצע ולחזור מתי שרוצים.</p><button class="btn" data-act="start" data-mode="mixed">להתחיל סיבוב מעורב</button></div>
       <h3 style="margin:6px 0 0;font-family:var(--font-display)">או לבחור נושא</h3>
       <div class="topics">${TOPIC_ORDER.map(t => { const s = topicStats(t); return `<button class="topic" data-act="start" data-mode="${t}"><b>${TOPIC_NAMES[t]}</b><span class="meter"><i style="width:${Math.round(100 * s.got / s.all)}%"></i></span><small>הצלחת ב-${s.got} מתוך ${s.all} סוגי שאלות</small></button>`; }).join('')}</div>
+      ${examCard()}
       ${missed ? `<button class="rowbtn" data-act="start" data-mode="missed"><span><b>לחזור על מה שהיה קשה</b><br><small class="muted">${missed === 1 ? 'סוג אחד של שאלות מחכה' : missed + ' סוגי שאלות מחכים'} לניסיון נוסף</small></span><span class="pill warn">${missed}</span></button>` : ''}
       <p class="muted" style="font-size:.9rem;margin:0">הכוכבים וההתקדמות נשמרים רק בטלפון הזה.${save.rounds ? ` סיימת עד עכשיו ${save.rounds === 1 ? 'סיבוב אחד' : save.rounds + ' סיבובים'}.` : ''}</p>
     </div>`;
@@ -1940,7 +2037,8 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
 
   /* show: a selector to bring into view after drawing (the feedback or the newest hint); without it the page starts from the top */
   function render(show){
-    app.innerHTML = state.view === 'round' ? viewRound() : state.view === 'done' ? viewDone() : viewHome();
+    const v = state.view; const ex = save.exam;
+    app.innerHTML = v === 'round' ? viewRound() : v === 'done' ? viewDone() : v === 'exam' && ex && !ex.result ? viewExam() : v === 'examEnd' && ex && !ex.result ? viewExamEnd() : v === 'examDone' && ex && ex.result ? viewExamDone() : viewHome();
     const el = show && app.querySelector(show);
     if (el) el.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0);
   }
@@ -1953,7 +2051,30 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
     const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; const rd = state.round;
     if (act === 'say') { if (typeof speak === 'function') speak(el.dataset.text, !!el.dataset.slow); return; }
     if (act === 'start') { const round = pickRound(el.dataset.mode); if (!round.items.length) { toast('אין כאן שאלות כרגע'); return; } state = { view: 'round', round }; render(); return; }
-    if (act === 'home') { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch {} state = { view: 'home', round: null }; render(); return; }
+    const ex = save.exam; const inExam = state.view === 'exam' && ex && !ex.result;
+    const keep = () => { if (inExam) { const it = ex.items[ex.idx]; readInputs(it, makeQ(it)); persist(); } };
+    if (act === 'home') { keep(); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch {} state = { view: 'home', round: null }; render(); return; }
+    if (act === 'nb') { save.noNotebook = !save.noNotebook; persist(); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+    if (act === 'examNo') { state.confirmNew = null; render('.examcard'); return; }
+    if (act === 'examNew') {
+      const level = el.dataset.level === 'hard' ? 'hard' : 'same';
+      if (ex && !ex.result && examAnswered(ex) > 0 && !el.dataset.sure) { state.confirmNew = level; render('.examcard .feedback'); return; }
+      save.exam = pickExam(level, CFG.notebookOption && save.noNotebook); persist(); state = { view: 'exam', round: null }; render(); return;
+    }
+    if (act === 'examResume') { if (ex && !ex.result) { state = { view: 'exam', round: null }; render(); } return; }
+    if (inExam) {
+      const it = ex.items[ex.idx];
+      if (act === 'pick') { const q = makeQ(it); const key = el.dataset.key; if (q.type === 'mc') it.ans = it.ans === key ? null : key; else { const cur = new Set(it.ans || []); cur.has(key) ? cur.delete(key) : cur.add(key); it.ans = [...cur]; } persist(); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+      if (act === 'examNext') { keep(); ex.idx = Math.min(ex.items.length - 1, ex.idx + 1); persist(); render(); return; }
+      if (act === 'examPrev') { keep(); ex.idx = Math.max(0, ex.idx - 1); persist(); render(); return; }
+      if (act === 'examEnd') { keep(); state.view = 'examEnd'; render(); return; }
+      return;
+    }
+    if (state.view === 'examEnd' && ex && !ex.result) {
+      if (act === 'examGo') { ex.idx = Math.max(0, Math.min(ex.items.length - 1, +el.dataset.i || 0)); persist(); state.view = 'exam'; render(); return; }
+      if (act === 'examSubmit') { submitExam(ex); state.view = 'examDone'; render(); return; }
+      return;
+    }
     if (!rd) return; const it = rd.items[rd.idx]; const q = makeQ(it);
     if (act === 'pick' && !it.done) { const key = el.dataset.key; if (q.type === 'mc') it.ans = key; else { const cur = new Set(it.ans || []); cur.has(key) ? cur.delete(key) : cur.add(key); it.ans = [...cur]; } const y = window.scrollY; render(); window.scrollTo(0, y); return; }
     if (act === 'hint') { readInputs(it, q); it.hints = Math.min(q.hints.length, it.hints + 1); render('.hintbox div:last-child'); return; }
@@ -1968,9 +2089,12 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
     }
     if (act === 'next' && it.done) { if (rd.idx < rd.items.length - 1) { rd.idx++; state.view = 'round'; } else { save.rounds++; persist(); state.view = 'done'; } render(); return; }
   });
-  app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input') && state.view === 'round') { e.preventDefault(); const b = app.querySelector('[data-act="check"]'); if (b) b.click(); } });
+  app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input') && (state.view === 'round' || state.view === 'exam')) { e.preventDefault(); const b = app.querySelector('[data-act="check"], [data-act="examNext"], [data-act="examEnd"]'); if (b) b.click(); } });
+  /* typed exam answers are kept as they are typed, so leaving the page in the middle loses nothing */
+  app.addEventListener('input', () => { const ex = save.exam; if (state.view === 'exam' && ex && !ex.result) { const it = ex.items[ex.idx]; readInputs(it, makeQ(it)); persist(); } });
 
-  function start(data){ if (data && data.view && (data.view === 'home' || (data.round && Array.isArray(data.round.items) && data.round.items.every(x => byId[x.id])))) state = { view: data.view, round: data.round || null }; render(); }
+  if (save.exam && !(Array.isArray(save.exam.items) && save.exam.items.length && save.exam.items.every(x => byId[x.id]))) save.exam = null; /* an exam saved by an older version whose questions no longer exist */
+  function start(data){ if (data && data.view && (data.view === 'home' || /^exam/.test(data.view) || (data.round && Array.isArray(data.round.items) && data.round.items.every(x => byId[x.id])))) state = { view: data.view, round: data.round || null }; render(); }
   if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 })();
 
