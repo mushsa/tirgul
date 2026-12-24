@@ -1991,8 +1991,8 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
   const byId = Object.fromEntries(POOL.map(d => [d.id, d]));
 
   /* progress lives in this browser only */
-  let save = { stars: 0, rounds: 0, kinds: {}, exam: null, lastExam: null, noNotebook: false };
-  try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && typeof raw === 'object') save = { stars: raw.stars | 0, rounds: raw.rounds | 0, kinds: raw.kinds || {}, exam: raw.exam || null, lastExam: raw.lastExam || null, noNotebook: !!raw.noNotebook }; } catch {}
+  let save = { stars: 0, rounds: 0, kinds: {}, exam: null, lastExam: null, noNotebook: false, seen: [], kindAt: {}, exams: 0 };
+  try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && typeof raw === 'object') save = { stars: raw.stars | 0, rounds: raw.rounds | 0, kinds: raw.kinds || {}, exam: raw.exam || null, lastExam: raw.lastExam || null, noNotebook: !!raw.noNotebook, seen: Array.isArray(raw.seen) ? raw.seen : [], kindAt: raw.kindAt || {}, exams: raw.exams | 0 }; } catch {}
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
   const kind = id => save.kinds[id] || (save.kinds[id] = { r: 0, w: 0, miss: false });
 
@@ -2020,29 +2020,54 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
   }
 
   /* ---- exam: a fresh set of questions each time, no hints and no feedback until it is handed in ---- */
+  const SEEN_MAX = 3000; /* how many past exam questions are remembered */
+  const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  /* two versions are the same question when the child sees or hears the same thing and the right answer is the same */
+  const sigOf = it => { const q = makeQ(it); const right = q.options ? q.options.filter(o => o.ok).map(o => o.html).sort().join('~') : JSON.stringify(q.accept || q.answer || ''); return hash(it.id + '|' + q.text + '|' + (q.listen || '') + '|' + (q.svg || '') + '|' + right); };
+  const fresh = list => rand(list).sort((x, y) => (save.kindAt[x.id] || 0) - (save.kindAt[y.id] || 0));
   const EXAM_SIZE = Object.values(CFG.exam).reduce((a, b) => a + b, 0);
   const LEVEL_MIX = { same: { 1: 0.2, 3: 0.25 }, hard: { 1: 0, 3: 0.6 } }; /* share of easy and of hard questions in each topic; the rest are medium */
   const LEVEL_NAMES = { same: 'באותה רמה', hard: 'ברמה גבוהה יותר' };
   const rand = arr => arr.slice().map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   function pickExam(level, noNotebook){
     const mix = LEVEL_MIX[level] || LEVEL_MIX.same; const chosen = [];
+    /* a kind is spent when every version of it was already used in an earlier exam; spent kinds are taken only when nothing else is left */
+    const known = new Set(save.seen); const spent = new Set();
+    if (known.size) for (const d of POOL) { let isNew = false; for (let t = 0; t < 40 && !isNew; t++) isNew = !known.has(sigOf({ id: d.id, seed: newId() })); if (!isNew) spent.add(d.id); }
     for (const t of TOPIC_ORDER) {
       const n = CFG.exam[t] || 0; if (!n) continue;
       let defs = POOL.filter(d => d.topic === t && !(noNotebook && d.notebook)); if (!defs.length) defs = POOL.filter(d => d.topic === t);
       const want = { 1: Math.round(n * mix[1]), 3: Math.round(n * mix[3]) }; want[2] = n - want[1] - want[3];
-      const got = [];
-      for (const lv of [3, 2, 1]) got.push(...rand(defs.filter(d => d.level === lv)).slice(0, want[lv]));
-      /* a level ran short: fill from the kinds not used yet, harder ones first in a hard exam, medium ones first otherwise */
-      const order = level === 'hard' && defs.some(d => d.level >= 2) ? [3, 2] : [2, 3, 1]; /* a hard exam takes no easy kinds while harder ones exist */
-      for (const lv of order) for (const d of rand(defs.filter(d => d.level === lv))) { if (got.length >= n) break; if (!got.includes(d)) got.push(d); }
-      /* the topic has fewer kinds than questions: repeat kinds, each repeat gets new numbers or words */
-      const again = level === 'hard' && defs.some(d => d.level >= 2) ? defs.filter(d => d.level >= 2) : defs;
-      while (got.length < n) got.push(...rand(again).slice(0, n - got.length));
+      const got = []; const hardOnly = level === 'hard' && defs.some(d => d.level >= 2); /* a hard exam takes no easy kinds while harder ones exist */
+      const order = hardOnly ? [3, 2] : [2, 3, 1];
+      /* kinds that still have new versions, the ones not used for the longest time first: by the level mix, then from the other levels */
+      for (const lv of [3, 2, 1]) got.push(...fresh(defs.filter(d => d.level === lv && !spent.has(d.id))).slice(0, want[lv]));
+      for (const lv of order) for (const d of fresh(defs.filter(d => d.level === lv && !spent.has(d.id)))) { if (got.length >= n) break; if (!got.includes(d)) got.push(d); }
+      /* not enough of those: a kind with many new versions comes twice, with different content, before a spent kind is taken */
+      const again = hardOnly ? defs.filter(d => d.level >= 2) : defs; const live = again.filter(d => !spent.has(d.id));
+      if (got.length < n && live.length) got.push(...fresh(live).slice(0, n - got.length));
+      for (const lv of order) for (const d of fresh(defs.filter(d => d.level === lv))) { if (got.length >= n) break; if (!got.includes(d)) got.push(d); }
+      while (got.length < n) got.push(...fresh(again).slice(0, n - got.length));
       got.sort((a, b) => a.level - b.level); chosen.push(...got);
     }
-    /* a repeated kind must not come out as the very same question */
-    const items = []; const seenQ = new Set(); const sig = it => { const q = makeQ(it); return it.id + '|' + q.text + '|' + (q.listen || '') + '|' + (q.svg || ''); };
-    for (const d of chosen) { let it = { id: d.id, seed: newId(), ans: null }; for (let t = 0; t < 25 && seenQ.has(sig(it)); t++) it = { id: d.id, seed: newId(), ans: null }; seenQ.add(sig(it)); items.push(it); }
+    /* no question may come back: not inside this exam, and not from an earlier exam (save.seen remembers them) */
+    const old = new Map(save.seen.map((h, i) => [h, i])); const mine = new Set(); const items = [];
+    const tryKind = d => { let best = null; /* a version never seen; failing that, the one seen longest ago */
+      for (let t = 0; t < 60; t++) { const it = { id: d.id, seed: newId(), ans: null }; const h = sigOf(it); if (mine.has(h)) continue; if (!old.has(h)) return { it, h, age: -1 }; if (!best || old.get(h) < best.age) best = { it, h, age: old.get(h) }; }
+      return best; };
+    for (const d of chosen) {
+      let pick = tryKind(d);
+      if (!pick || pick.age >= 0) { /* this kind has no new version left: another kind of the same topic takes its place */
+        const inExam = id => chosen.some(c => c.id === id); const hardOnly = level === 'hard' && d.level >= 2;
+        const others = fresh(POOL.filter(o => o.topic === d.topic && !inExam(o.id) && !(noNotebook && o.notebook) && !(hardOnly && o.level < 2))).sort((x, y) => Math.abs(x.level - d.level) - Math.abs(y.level - d.level));
+        for (const o of others) { const p = tryKind(o); if (p && p.age < 0) { pick = p; chosen[chosen.indexOf(d)] = o; break; } }
+      }
+      if (!pick) pick = { it: { id: d.id, seed: newId(), ans: null }, h: null };
+      if (pick.h) mine.add(pick.h); items.push(pick.it);
+    }
+    items.sort((x, y) => TOPIC_ORDER.indexOf(byId[x.id].topic) - TOPIC_ORDER.indexOf(byId[y.id].topic) || byId[x.id].level - byId[y.id].level);
+    save.exams++; for (const it of items) save.kindAt[it.id] = save.exams;
+    save.seen = save.seen.filter(h => !mine.has(h)).concat([...mine]).slice(-SEEN_MAX);
     return { level, noNotebook: !!noNotebook, idx: 0, startedAt: Date.now(), items, result: null };
   }
   const examAnswered = ex => ex.items.filter(it => grade(makeQ(it), it.ans).answered).length;
