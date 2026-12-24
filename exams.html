@@ -1828,13 +1828,54 @@ const EXAMS = {
     topics: ['gwords', 'glisten', 'gsent', 'gwrite'] },
 };
 const EXAM_ORDER = Object.keys(EXAMS);
+/* ---------- one exam per subject, made new each time: same level or harder, and no question comes back ---------- */
+const uniqKinds = arrs => { const seen = new Set(); return arrs.flat().filter(d => !seen.has(d.id) && seen.add(d.id)); };
+const SUBJECTS = {
+  'g5-math-new': { student: 'g5', subject: 'מתמטיקה', title: 'מבחן במתמטיקה', minutes: 60, quota: { numbers: 10, fractions: 9, geometry: 7, data: 1 }, questions: uniqKinds([G5_MID_C, G5_MID_B, G5_MID, G5_MATH_1]) },
+  'g5-english-new': { student: 'g5', subject: 'אנגלית', title: 'מבחן באנגלית', minutes: 30, practice: 'g5-english-1', quota: { enbe: 4, enhave: 4, enneg: 4, enq: 4, enmix: 4 }, questions: uniqKinds([G5_ENGLISH_1]) },
+  'g3-math-new': { student: 'g3', subject: 'מתמטיקה', title: 'מבחן במתמטיקה', minutes: 35, quota: { tens: 3, compare: 2, calc: 4, add: 4, muldiv: 3, angles: 2 }, questions: uniqKinds([G3_MATH_1, G3_NEW, G3_CALC, G3_REVIEW]) },
+  'g3-english-new': { student: 'g3', subject: 'אנגלית', title: 'מבחן באנגלית', minutes: 30, quota: { gletters: 2, gwords: 5, glisten: 3, gsent: 5, gwrite: 3 }, questions: uniqKinds([G3_ENGLISH_1, G3_ENGLISH_2]) },
+};
+for (const [id, sub] of Object.entries(SUBJECTS)) EXAMS[id] = { ...sub, gen: true, subtitle: '', topics: Object.keys(sub.quota) };
+const GEN_MIX = { same: { 1: 0.2, 3: 0.25 }, hard: { 1: 0, 3: 0.6 } }; /* share of easy and of hard questions in each topic; the rest are medium */
+const GEN_LEVEL = { same: 'באותה רמה', hard: 'ברמה גבוהה יותר' };
+const GEN_MIN = 8; /* a shorter exam is better than a repeated question, down to this many */
+const examSize = id => Object.values(SUBJECTS[id].quota).reduce((a, b) => a + b, 0);
+/* two versions are the same question when the child sees or hears the same thing and the right answer is the same */
+function questionSig(def, seed){ const q = def.make(makeRng(seed + ':' + def.id)); const right = q.options ? q.options.filter(o => o.ok).map(o => o.html).sort().join('~') : JSON.stringify(q.accept || q.answer || ''); return def.id + '|' + q.text + '|' + (q.listen || '') + '|' + (q.svg || '') + '|' + right; }
+/* the questions of an attempt as [kind id, seed] pairs: every attempt ever made counts, the old fixed exams too */
+function attemptItems(att){ const ex = EXAMS[att.examId]; if (!ex) return []; if (att.items) return att.items; return ex.questions.filter(d => !att.onlyIds || att.onlyIds.includes(d.id)).map(d => [d.id, att.seed]); }
+function pickGenerated(examId, level, attempts){
+  const sub = SUBJECTS[examId]; const pool = sub.questions; const byKind = Object.fromEntries(pool.map(d => [d.id, d]));
+  const old = new Map(); const kindAt = {}; /* every question she already got, and when each kind was last used */
+  for (const att of attempts.slice().sort((a, b) => a.createdAt - b.createdAt)) for (const [id, seed] of attemptItems(att)) { const d = byKind[id]; if (!d) continue; try { old.set(questionSig(d, seed), att.createdAt); } catch {} kindAt[id] = att.createdAt; }
+  const shuffled = list => list.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const fresh = list => shuffled(list).sort((x, y) => (kindAt[x.id] || 0) - (kindAt[y.id] || 0)); /* the kinds not used for the longest time first */
+  /* for each kind: a version never seen, or failing that the one seen longest ago */
+  const version = {}; for (const d of pool) { let best = null; for (let t = 0; t < 60; t++) { const seed = newId() + t; const sg = questionSig(d, seed); if (!old.has(sg)) { best = { seed, age: -1 }; break; } if (!best || old.get(sg) < best.age) best = { seed, age: old.get(sg) }; } version[d.id] = best; }
+  const isNew = d => version[d.id].age < 0; const mix = GEN_MIX[level] || GEN_MIX.same; const chosen = []; let missing = 0;
+  for (const [t, n] of Object.entries(sub.quota)) {
+    const defs = pool.filter(d => d.topic === t && isNew(d)); const hardOnly = level === 'hard' && defs.filter(d => d.level >= 2).length >= n; /* a hard exam takes no easy kinds while enough harder ones are left */
+    const want = { 1: Math.round(n * mix[1]), 3: Math.round(n * mix[3]) }; want[2] = n - want[1] - want[3]; const got = [];
+    for (const lv of [3, 2, 1]) got.push(...fresh(defs.filter(d => d.level === lv)).slice(0, want[lv]));
+    for (const lv of (hardOnly ? [3, 2] : level === 'hard' ? [3, 2, 1] : [2, 3, 1])) for (const d of fresh(defs.filter(d => d.level === lv))) { if (got.length >= n) break; if (!got.includes(d)) got.push(d); }
+    missing += n - got.length; chosen.push(...got);
+  }
+  /* a topic ran out of new questions: other topics give more, and only when nothing new is left anywhere does the oldest question come back */
+  for (const d of fresh(pool.filter(d => isNew(d) && !chosen.includes(d) && !(level === 'hard' && d.level === 1)))) { if (missing <= 0) break; chosen.push(d); missing--; }
+  for (const d of fresh(pool.filter(d => isNew(d) && !chosen.includes(d)))) { if (missing <= 0) break; chosen.push(d); missing--; }
+  if (chosen.length < GEN_MIN) for (const d of pool.filter(d => !chosen.includes(d)).sort((x, y) => version[x.id].age - version[y.id].age)) { if (chosen.length >= GEN_MIN) break; chosen.push(d); }
+  const topics = Object.keys(sub.quota); chosen.sort((a, b) => topics.indexOf(a.topic) - topics.indexOf(b.topic) || a.level - b.level);
+  return chosen.map(d => [d.id, version[d.id].seed]);
+}
 
 /* build the concrete question list for an attempt (deterministic from seed) */
-function buildQuestions(examId, seed, onlyIds){
-  const exam = EXAMS[examId]; const out = [];
-  const ordered = exam.topics.flatMap(t => exam.questions.filter(q => q.topic === t).sort((a, b) => a.level - b.level));
+function buildQuestions(examId, seed, onlyIds, items){
+  const exam = EXAMS[examId]; const out = []; const seedOf = items ? Object.fromEntries(items) : null;
+  const ordered = items ? items.map(([id]) => exam.questions.find(q => q.id === id)).filter(Boolean) : exam.topics.flatMap(t => exam.questions.filter(q => q.topic === t).sort((a, b) => a.level - b.level));
   for (const def of ordered) {
     if (onlyIds && !onlyIds.includes(def.id)) continue;
+    if (seedOf) seed = seedOf[def.id];
     const r = makeRng(seed + ':' + def.id); const made = def.make(r);
     const q = { id: def.id, topic: def.topic, level: def.level, type: def.type, notebook: !!def.notebook, strict: !!def.strict, en: !!def.en, points: LEVEL_POINTS[def.level], ...made };
     if (q.options) { q.options = q.options.map((o, i) => ({ ...o, key: 'o' + i })); q.options = makeRng(seed + ':shuffle:' + def.id).shuffle(q.options); }
@@ -1939,21 +1980,28 @@ function recall(key){ try { return localStorage.getItem(key); } catch { return n
 function go(screen, extra = {}){ Object.assign(state, { screen }, extra); render(); window.scrollTo({ top: 0 }); }
 
 async function openStudent(sid){
-  state.student = sid; go('student', { attempts: [] });
+  state.student = sid; go('student', { attempts: [], loaded: false, confirmNew: null });
   state.originals = {}; state.origOpen = null;
-  const [atts, origs] = await Promise.all([store.list(sid), store.listOriginals(sid)]); state.attempts = atts; state.originals = origs; if (state.screen === 'student') render();
+  const [atts, origs] = await Promise.all([store.list(sid), store.listOriginals(sid)]); state.attempts = atts; state.originals = origs; state.loaded = true; if (state.screen === 'student') render();
 }
-async function startAttempt(examId, mode, sourceAttempt){
+async function startAttempt(examId, mode, sourceAttempt, level){
   const seed = mode === 'fresh' ? newId() : (sourceAttempt ? sourceAttempt.seed : newId());
-  let onlyIds = null;
-  if (mode === 'redo' && sourceAttempt) onlyIds = Object.keys(sourceAttempt.results || {}).filter(id => !sourceAttempt.results[id].correct);
+  let onlyIds = null, items = null;
+  if (mode === 'redo' && sourceAttempt) { onlyIds = Object.keys(sourceAttempt.results || {}).filter(id => !sourceAttempt.results[id].correct); items = sourceAttempt.items || null; }
+  if (mode === 'new') {
+    /* everything this girl ever got: what the list holds, what this device wrote, and the attempt on screen */
+    const all = {}; for (const a of [...state.attempts, ...Object.values(store._local()).filter(a => a.student === state.student), ...(state.attempt && state.attempt.student === state.student ? [state.attempt] : [])]) all[a.id] = a;
+    for (const a of Object.values(all)) if (a.status === 'in_progress' && EXAMS[a.examId] && EXAMS[a.examId].subject === EXAMS[examId].subject) { a.status = 'abandoned'; a.abandonedAt = Date.now(); await store.put(a); } /* she chose a new exam over the one she had open */
+    items = pickGenerated(examId, level, Object.values(all));
+  }
   const att = { id: newId(), student: state.student, examId, seed, mode: mode || 'full', onlyIds, createdAt: Date.now(), startedAt: Date.now(), status: 'in_progress', activeMs: 0, pauses: 0, answers: {}, review: {} };
-  state.attempt = att; state.questions = buildQuestions(examId, seed, onlyIds); state.idx = 0; state.paused = false; lastTick = Date.now(); lastInteraction = Date.now();
+  if (items) att.items = items; if (mode === 'new') att.level = level === 'hard' ? 'hard' : 'same';
+  state.attempt = att; state.questions = buildQuestions(examId, seed, onlyIds, items); state.idx = 0; state.paused = false; lastTick = Date.now(); lastInteraction = Date.now();
   remember('exam-room:current:' + state.student, att.id);
   await store.put(att); go('exam');
 }
 async function resumeAttempt(att){
-  state.attempt = att; state.questions = buildQuestions(att.examId, att.seed, att.onlyIds); state.paused = false; lastTick = Date.now(); lastInteraction = Date.now();
+  state.attempt = att; state.questions = buildQuestions(att.examId, att.seed, att.onlyIds, att.items); state.paused = false; lastTick = Date.now(); lastInteraction = Date.now();
   const firstUnanswered = state.questions.findIndex(q => !grade(q, att.answers[q.id]).answered); state.idx = firstUnanswered >= 0 ? firstUnanswered : 0;
   att.pauses = (att.pauses || 0); go('exam');
 }
@@ -2106,36 +2154,31 @@ function viewHome(){
     ${store.mode !== 'db' ? `<div class="banner" id="dbnote">${store.ready ? 'המכשיר לא מחובר לחשבון, ולכן התשובות נשמרות רק כאן ולא נשלחות לאבא.' : 'מתחבר...'}</div>` : ''}
   </div>`;
 }
-function examCard(id, past){
-  const ex = EXAMS[id]; const atts = state.attempts.filter(a => a.examId === id); const open = atts.find(a => a.status === 'in_progress'); const done = atts.filter(a => a.status === 'submitted'); const last = done[0];
-  const practiceBtn = ex.practice ? `<button class="btn secondary" data-act="practice" data-exam="${id}">${ICON_SPEAKER} תרגול עם השמעה</button>` : '';
-  let actions = '';
-  if (open) { const answered = Object.keys(open.answers || {}).length; actions = `<p class="muted small">יש מבחן באמצע: ענית על ${answered} שאלות.</p><div class="row"><button class="btn primary" data-act="resume" data-id="${open.id}">${ICON_PLAY.replace('40', '22').replace('40', '22')} להמשיך מאיפה שעצרתי</button>${practiceBtn}</div>`; }
-  else if (last) {
-    const wrong = Object.values(last.results || {}).filter(x => !x.correct).length;
-    actions = `<p class="muted small">המבחן האחרון כאן הסתיים${last.submittedAt ? ' ב-' + new Date(last.submittedAt).toLocaleDateString('he-IL') : ''}. ${wrong ? `יש ${wrong} שאלות לחזור עליהן.` : 'כל התשובות נכונות!'}</p>
-      <div class="row">
-        <button class="btn secondary" data-act="open-score" data-id="${last.id}">לראות את הציון והטעויות</button>
-        ${wrong ? `<button class="btn primary" data-act="start" data-mode="redo" data-exam="${id}" data-src="${last.id}">לתרגל רק את הטעויות</button>` : ''}
-        <button class="btn secondary" data-act="start" data-mode="fresh" data-exam="${id}">מבחן חדש עם שאלות אחרות</button>
-        <button class="btn secondary" data-act="start" data-mode="same" data-exam="${id}" data-src="${last.id}">אותו מבחן שוב</button>
-        ${practiceBtn}
-      </div>`;
-  } else actions = `<div class="row"><button class="btn ${past ? 'secondary' : 'primary'}" data-act="start" data-mode="full" data-exam="${id}">${past ? 'לתרגל את המבחן הזה' : 'להתחיל את המבחן'}</button>${practiceBtn}</div>`;
-  return `<div class="exam-card ${past ? 'past' : ''}"><div class="row between"><div><p class="eyebrow">${ex.subject}</p><h2>${ex.title}</h2><p class="muted">${ex.subtitle}</p></div><span class="pill ${open ? 'accent' : last ? 'ok' : ''}">${open ? 'באמצע' : last ? 'הושלם' : past ? 'היה' : 'חדש'}</span></div>
-    <div class="row small muted"><span class="pill">${ex.questions.length} שאלות</span><span class="pill">${ex.minutes >= 60 ? 'בערך שעה' : 'בערך ' + ex.minutes + ' דקות'}</span><span class="pill">${ex.topics.map(t => TOPICS[t]).join(' · ')}</span></div>
-    ${past ? `<p class="muted small">המבחן בבית הספר היה ב-${new Date(ex.testDate + 'T12:00:00').toLocaleDateString('he-IL')}.</p>` : ''}${actions}${past ? originalsBlock(id) : ''}</div>`;
+const attTitle = a => { const ex = EXAMS[a.examId]; if (!ex) return a.examId; return ex.gen ? ex.subject + (a.level === 'hard' ? ' · רמה גבוהה' : '') : ex.title; };
+function subjectCard(id){
+  const sub = SUBJECTS[id]; const mine = state.attempts.filter(a => EXAMS[a.examId] && EXAMS[a.examId].subject === sub.subject);
+  const open = mine.find(a => a.status === 'in_progress'); const last = mine.filter(a => a.status === 'submitted')[0];
+  const wrong = last ? Object.values(last.results || {}).filter(x => !x.correct).length : 0; const ask = state.confirmNew && state.confirmNew.exam === id ? state.confirmNew : null;
+  const newBtns = `<div class="row"><button class="btn ${open ? 'secondary' : 'primary'}" data-act="new-exam" data-exam="${id}" data-level="same">מבחן חדש ${GEN_LEVEL.same}</button><button class="btn secondary" data-act="new-exam" data-exam="${id}" data-level="hard">מבחן חדש ${GEN_LEVEL.hard}</button></div>`;
+  return `<div class="exam-card"><div class="row between"><div><h2>${sub.subject}</h2></div>${open ? '<span class="pill accent">יש מבחן באמצע</span>' : ''}</div>
+    <div class="row small muted"><span class="pill">${examSize(id)} שאלות</span><span class="pill">${sub.minutes >= 60 ? 'בערך שעה' : 'בערך ' + sub.minutes + ' דקות'}</span><span class="pill">${Object.keys(sub.quota).map(t => TOPICS[t]).join(' · ')}</span></div>
+    ${!state.loaded ? '<p class="muted small">רגע, בודקת אילו שאלות כבר היו לך...</p>' : `
+    ${open ? `<p class="muted small">ענית על ${Object.keys(open.answers || {}).length} שאלות במבחן שהתחלת.</p><div class="row"><button class="btn primary" data-act="resume" data-id="${open.id}">${ICON_PLAY.replace('40', '22').replace('40', '22')} להמשיך מאיפה שעצרתי</button></div>` : ''}
+    ${ask ? `<div class="banner"><b>להתחיל מבחן חדש במקום המבחן שהתחלת?</b><br>המבחן שהתחלת ייסגר בלי ציון.<div class="row" style="margin-top:10px"><button class="btn secondary" data-act="new-no">לא, להשאיר</button><button class="btn primary" data-act="new-exam" data-exam="${id}" data-level="${ask.level}" data-sure="1">כן, מבחן חדש</button></div></div>` : newBtns}
+    <p class="muted small" style="margin:0">בכל מבחן השאלות חדשות. שאלה שכבר הייתה לך לא חוזרת.</p>
+    ${last ? `<div class="row small"><span class="muted">במבחן האחרון קיבלת <b class="ltr">${last.score}</b>.</span><button class="btn ghost sm" data-act="open-score" data-id="${last.id}">לראות את הציון והטעויות</button>${wrong ? `<button class="btn ghost sm" data-act="start" data-mode="redo" data-exam="${last.examId}" data-src="${last.id}">לתרגל רק את הטעויות</button>` : ''}</div>` : ''}
+    ${sub.practice ? `<div class="row"><button class="btn secondary" data-act="practice" data-exam="${sub.practice}">${ICON_SPEAKER} תרגול עם השמעה</button></div>` : ''}`}
+  </div>`;
 }
 function viewStudent(){
-  const st = STUDENTS[state.student]; const exams = EXAM_ORDER.filter(id => EXAMS[id].student === state.student);
-  const today = new Date().toISOString().slice(0, 10); const isPast = id => !!EXAMS[id].testDate && EXAMS[id].testDate < today;
-  const upcoming = exams.filter(id => !isPast(id)), past = exams.filter(isPast);
+  const st = STUDENTS[state.student]; const subjects = Object.keys(SUBJECTS).filter(id => SUBJECTS[id].student === state.student);
+  const today = new Date().toISOString().slice(0, 10); const school = EXAM_ORDER.filter(id => EXAMS[id].student === state.student && EXAMS[id].testDate && EXAMS[id].testDate < today);
   const history = state.attempts.filter(a => a.status === 'submitted');
   return `<div class="wrap">${topbar('home')}
-    <div class="hero"><p class="eyebrow">כיתה ${st.grade}</p><h1>היי ${st.name}!</h1><p class="muted">${upcoming.length ? 'הנה המבחנים שמחכים לך. קחי מחברת ועיפרון לפני שמתחילים.' : past.length ? 'אין כרגע מבחן חדש. אפשר לתרגל שוב מבחנים שכבר היו.' : 'המבחן שלך עוד לא מוכן. אבא יגיד לך כשהוא כאן.'}</p></div>
-    ${upcoming.map(id => examCard(id, false)).join('')}
-    ${past.length ? `<h3 class="section-title">מבחנים שכבר היו</h3>${past.map(id => examCard(id, true)).join('')}` : ''}
-    ${history.length ? `<div class="card"><h3>הציונים שלי כאן</h3><div class="stack" style="margin-top:8px">${history.map(a => `<div class="result-line"><span class="pill ok">${a.score}</span><span>${EXAMS[a.examId] ? EXAMS[a.examId].title : a.examId}</span><span class="muted small">${a.mode === 'redo' ? 'תרגול טעויות · ' : ''}${new Date(a.submittedAt).toLocaleDateString('he-IL')}</span></div>`).join('')}</div></div>` : ''}
+    <div class="hero"><p class="eyebrow">כיתה ${st.grade}</p><h1>היי!</h1><p class="muted">בוחרים מקצוע ומתחילים מבחן חדש. קחי מחברת ועיפרון לפני שמתחילים.</p></div>
+    ${subjects.map(subjectCard).join('')}
+    ${history.length ? `<div class="card"><h3>הציונים שלי כאן</h3><div class="stack" style="margin-top:8px">${history.map(a => `<div class="result-line"><span class="pill ok">${a.score}</span><span>${attTitle(a)}</span><span class="muted small">${a.mode === 'redo' ? 'תרגול טעויות · ' : ''}${new Date(a.submittedAt).toLocaleDateString('he-IL')}</span></div>`).join('')}</div></div>` : ''}
+    ${school.length ? `<h3 class="section-title">להורים: מבחנים שהיו בבית הספר</h3>${school.map(id => `<div class="exam-card past"><div><b>${EXAMS[id].subject}</b> <span class="muted small">המבחן בבית הספר היה ב-${new Date(EXAMS[id].testDate + 'T12:00:00').toLocaleDateString('he-IL')}</span></div>${originalsBlock(id)}</div>`).join('')}` : ''}
   </div>`;
 }
 function viewExam(){
@@ -2180,7 +2223,7 @@ function viewScore(){
   const msg = att.score >= 90 ? 'מצוין! עבודה יפה מאוד.' : att.score >= 75 ? 'יפה מאוד! רואים שהשקעת.' : att.score >= 55 ? 'עבודה טובה. יש כמה דברים שכדאי לחזור עליהם ביחד.' : 'כל הכבוד שסיימת. עכשיו נעבור ביחד על מה שהיה קשה, לאט ובלי לחץ.';
   const mins = Math.round((att.activeMs || 0) / 60000);
   return `<div class="wrap">${topbar('home')}
-    <div class="hero center"><p class="eyebrow">${EXAMS[att.examId].title}${att.mode === 'redo' ? ' · תרגול טעויות' : ''}</p><div class="score-big">${att.score}</div><h2>${msg}</h2><p class="muted">${mins >= 2 ? `עבדת בערך ${mins} דקות. ` : ''}${wrong.length ? `${wrong.length} שאלות לא יצאו נכון, ואפשר ללמוד מהן.` : 'כל התשובות נכונות!'}</p></div>
+    <div class="hero center"><p class="eyebrow">${EXAMS[att.examId].title}${att.level === 'hard' ? ' · רמה גבוהה' : ''}${att.mode === 'redo' ? ' · תרגול טעויות' : ''}</p><div class="score-big">${att.score}</div><h2>${msg}</h2><p class="muted">${mins >= 2 ? `עבדת בערך ${mins} דקות. ` : ''}${wrong.length ? `${wrong.length} שאלות לא יצאו נכון, ואפשר ללמוד מהן.` : 'כל התשובות נכונות!'}</p></div>
     <div class="card"><div class="stack">${Object.entries(att.byTopic).map(([t, v]) => `<div class="topic-row"><span>${TOPICS[t]}</span><span class="muted small">${v.correct} מתוך ${v.count} נכון</span><div class="bar"><i style="width:${Math.round(100 * v.earned / v.max)}%"></i></div></div>`).join('')}</div></div>
     ${Object.values(att.results).some(r => r.needsReview) ? '<p class="muted small">שאלות עם הסבר במילים נבדקות גם על ידי אבא, אז הציון עוד יכול קצת להשתנות.</p>' : ''}
     <div class="stack center">${wrong.length ? `<button class="btn primary" data-act="review">נעבור על הטעויות ביחד</button>` : ''}<button class="btn secondary" data-act="student" data-id="${att.student}">חזרה למבחנים של ${st.name}</button></div></div>`;
@@ -2229,8 +2272,12 @@ async function onAct(e){
     case 'student': openStudent(el.dataset.id); break;
     case 'home': flush(); go('home'); break;
     case 'start': { const src = el.dataset.src ? state.attempts.find(a => a.id === el.dataset.src) : null; el.disabled = true; await startAttempt(el.dataset.exam, el.dataset.mode, src); break; }
+    case 'new-exam': { const id = el.dataset.exam; const open = state.attempts.find(a => a.status === 'in_progress' && EXAMS[a.examId] && EXAMS[a.examId].subject === SUBJECTS[id].subject);
+      if (open && Object.keys(open.answers || {}).length && !el.dataset.sure) { state.confirmNew = { exam: id, level: el.dataset.level }; render(); break; }
+      el.disabled = true; state.confirmNew = null; await startAttempt(id, 'new', null, el.dataset.level); break; }
+    case 'new-no': state.confirmNew = null; render(); break;
     case 'resume': { const a = state.attempts.find(a => a.id === el.dataset.id); if (a) resumeAttempt(a); break; }
-    case 'open-score': { const a = state.attempts.find(a => a.id === el.dataset.id); if (a) { state.attempt = a; state.questions = buildQuestions(a.examId, a.seed, a.onlyIds); go('score'); } break; }
+    case 'open-score': { const a = state.attempts.find(a => a.id === el.dataset.id); if (a) { state.attempt = a; state.questions = buildQuestions(a.examId, a.seed, a.onlyIds, a.items); go('score'); } break; }
     case 'pick': { const q = state.questions[state.idx]; const key = el.dataset.key; if (q.type === 'mc') setAnswer(key); else { const cur = new Set(att.answers[q.id] || []); cur.has(key) ? cur.delete(key) : cur.add(key); setAnswer([...cur]); } render(); break; }
     case 'next': flush(); state.idx = Math.min(state.idx + 1, state.questions.length - 1); render(); window.scrollTo({ top: 0 }); break;
     case 'prev': flush(); state.idx = Math.max(state.idx - 1, 0); render(); window.scrollTo({ top: 0 }); break;
