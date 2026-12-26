@@ -3,11 +3,12 @@
 A static home-study site: exams and short practice rounds for upcoming school tests. Hebrew UI, no server, no accounts, works offline. Live at https://mushsa.github.io/tirgul/.
 
 - `src/engine/` question model, grading, no-repeat exam building
+- `src/storage/` saved progress per pupil, export and import, reading what the old site left on the device
 - `src/ui/` design tokens and rendering
-- `content/` question kinds, one folder per school test; `content/index.ts` lists what the checks cover
+- `content/` question kinds, one folder per school test, `shared/` for the question bank; `content/index.ts` lists what the checks cover
 - `legacy/` the previous pages, published unchanged at the site root
 - `tools/` build steps, privacy scan, dev harness
-- `design/` screen designs, dev only
+- `design/` dev only: screen designs, and `bank.html`, which shows every question kind with its answer
 
 The new app is published under `/tirgul/next/` until it replaces the old pages.
 
@@ -19,12 +20,14 @@ The new app is published under `/tirgul/next/` until it replaces the old pages.
 | `npm run dev` | Dev server |
 | `npm run build` | Builds the site into `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4310/tirgul/next/ |
+| `npm run capacity` | How many full exams each test holds before its questions run out |
+| `npm run legacy-data` | Rebuilds the list that converts progress saved by the old site. Only needed if `legacy/` changes |
 | `npm test` | Build and all five gates |
 
 ## The five gates
 
-1. `gate:kinds`: every kind over 3,000 seeds; at least 30 versions each.
-2. `gate:exams`: 40 exams in a row per level with zero repeats, quotas and order.
+1. `gate:kinds`: every kind over 3,000 seeds; at least 30 versions each, unless marked `small` with a reason. `parity.test.ts` proves that every ported kind equals the old site's.
+2. `gate:exams`: 40 exams in a row per level: a question returns only when nothing new is left. A test that is not `short` must give 15 full exams. Also scoring and storage.
 3. `gate:browser`: math runs left to right, measured by glyph position in Chromium and WebKit.
 4. `gate:browser`: no overflow at 375 px; also contrast, offline use and the old addresses.
 5. `gate:privacy`: no personal details in the site, the source or outgoing commits.

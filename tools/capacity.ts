@@ -5,7 +5,7 @@ import { capacity, PLANS, simulate } from '../tests/support/simulate.ts';
 const EXAMS = 60;
 const show = (n: number | null) => (n === null ? `${EXAMS}+` : String(n));
 for (const test of allTests) {
-  console.log(`\n${test.id}  ${test.kinds.length} kinds  ${test.ready ? 'ready' : 'NOT READY'}`);
+  console.log(`\n${test.id}  ${test.kinds.length} kinds  ${test.stage}`);
   for (const plan of PLANS) {
     const all = ['', 'b', 'c'].map((salt) => capacity(test, simulate(test, plan, EXAMS, salt)));
     const worst = (pick: (c: (typeof all)[number]) => number | null | undefined) =>

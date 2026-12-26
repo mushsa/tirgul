@@ -82,7 +82,8 @@ export function plainText(html: string): string {
   return html
     .replace(/<svg[\s\S]*?<\/svg>/g, (s) => ` [${bareSvg(s).replace(/[<>]/g, '|')}] `)
     .replace(/<span class="frac"[^>]*><span>([^<]*)<\/span><span>([^<]*)<\/span><\/span>/g, ' $1/$2 ')
-    .replace(TAG, ' ')
+    // Wrapping or unwrapping a run must not change the text, so inline tags leave no trace.
+    .replace(/<\/?(?:span|b|strong|i|em)\b[^>]*>/gi, '').replace(TAG, ' ')
     .replace(/&(?:lt|gt|nbsp|amp|quot);/g, (e) => ENTITIES[e]!)
     .replace(/[\u2066-\u2069\u200E\u200F]/g, '')
     .replaceAll('÷', ':')

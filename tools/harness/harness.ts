@@ -9,7 +9,7 @@ const versions = Number(new URLSearchParams(location.search).get('versions') ?? 
 document.querySelector('#root')!.innerHTML = allTests.flatMap((t) => t.kinds).flatMap((kind) =>
   Array.from({ length: versions }, (_, i) => {
     const q = build(kind, `h${i}`);
-    return `<article data-kind="${kind.id}" data-seed="h${i}">${questionHtml(q)}${optionsHtml(q)}${[...q.hints, q.solution].map((h) => `<p>${h}</p>`).join('')}</article>`;
+    return `<article data-kind="${kind.id}" data-seed="h${i}">${questionHtml(q)}${optionsHtml(q)}${[...q.hints, q.solution, ...(q.fallback ? [q.fallback] : [])].map((h) => `<p>${h}</p>`).join('')}</article>`;
   })).join('');
 await document.fonts.ready;
 document.body.dataset.ready = 'yes';

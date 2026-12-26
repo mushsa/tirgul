@@ -13,7 +13,11 @@ const old = loadLegacyBank();
 const REWORDED: Record<string, string> = {};
 
 // Spacing is layout. The old brand colours were renamed; plainText already ignores colours.
-const same = (html?: string) => plainText(html ?? '').replace(/\s/g, '');
+// Single angles are compared by their size: the old drawing cut off the side of every angle above 90 degrees.
+const angles = (html: string) => html.replace(/<svg[^>]*aria-label="(זווית של \d+ מעלות)"[\s\S]*?<\/svg>/g, (svg, name) => `[${name} ${/<text[^>]*>([^<]*)/.exec(svg)?.[1] ?? ''}]`);
+// Quadrilaterals got a taller frame: the lowest and highest letters touched the edge or were cut.
+const frame = (html: string) => html.replace('viewBox="-10 -10 240 170"', 'viewBox="-10 -18 240 190"');
+const same = (html?: string) => plainText(frame(angles(html ?? ''))).replace(/\s/g, '');
 const json = (v: unknown) => JSON.stringify(v ?? null);
 
 export function difference(kind: Kind, was: OldKind, seed: string): string | null {

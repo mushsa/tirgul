@@ -86,6 +86,17 @@ test('gate 4: nothing overflows at 375 px', async ({ page }) => {
   expect(bad).toEqual([]);
 });
 
+test('gate 4: no drawing is cut off at its edges', async ({ page }) => {
+  await open(page, 6);
+  const bad = await page.evaluate(() => [...document.querySelectorAll<SVGSVGElement>('[data-kind] svg')].flatMap((svg) => {
+    const view = svg.viewBox.baseVal, id = svg.closest<HTMLElement>('[data-kind]')!.dataset;
+    const b = svg.getBBox(); // shapes without the width of their lines
+    const out = b.x < view.x - 0.5 || b.y < view.y - 0.5 || b.x + b.width > view.x + view.width + 0.5 || b.y + b.height > view.y + view.height + 4; // a text box reaches 4 below the letters
+    return out ? [`${id.kind}/${id.seed}: ${svg.getAttribute('aria-label')}`] : [];
+  }));
+  expect(bad).toEqual([]);
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`text contrast is AA, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });

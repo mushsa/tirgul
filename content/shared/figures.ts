@@ -12,7 +12,10 @@ const QUADS: Record<Quad, Point[]> = {
   kite: [[170,60],[110,15],[50,60],[110,140]],
 };
 export function angleSvg(deg: number, label?: string, size = 150): string{
-  const vx = 22, vy = size - 28, L = size - 44, rad = deg * Math.PI / 180;
+  const rad = deg * Math.PI / 180;
+  // Past a right angle the second side leans left: move the corner and shorten the sides so that it is not cut off.
+  const lean = Math.max(0, -Math.cos(rad)), L = Math.min(size - 44, (size - 30) / (1 + lean));
+  const vx = lean ? 15 + L * lean : 22, vy = size - 28;
   const x2 = vx + L * Math.cos(rad), y2 = vy - L * Math.sin(rad);
   let marker: string;
   if (deg === 90) marker = `<path d="M${vx} ${vy - 16} h16 v16" ${SVG_STROKE} stroke-width="2"/>`;
@@ -27,7 +30,7 @@ export function quadSvg(kind: Quad, opts: { highlight?: Point } = {}): string{
   let marks = '';
   if (kind === 'rectangle' || kind === 'square') marks = pts.map((p, i) => { const sx = i === 0 || i === 3 ? -1 : 1, sy = i < 2 ? 1 : -1; return `<path d="M${p[0]} ${p[1] + sy * 14} h${sx * 14} v${-sy * 14}" ${SVG_STROKE} stroke-width="1.8"/>`; }).join('');
   if (opts.highlight) { const [i, j] = opts.highlight; marks += `<path d="M${pts[i].join(' ')} L${pts[j].join(' ')}" stroke="var(--fig-fill)" stroke-width="7" stroke-linecap="round" fill="none" opacity=".55"/>`; }
-  return `<svg viewBox="-10 -10 240 170" width="300" height="212" role="img" aria-label="מרובע אבגד">${marks}<path d="${path}" ${SVG_STROKE}/>${labels}</svg>`;
+  return `<svg viewBox="-10 -18 240 190" width="300" height="237" role="img" aria-label="מרובע אבגד">${marks}<path d="${path}" ${SVG_STROKE}/>${labels}</svg>`;
 }
 export function numberLineSvg(n: number, k: number): string{
   const x0 = 24, x1 = 316, w = 340, y = 46; const step = (x1 - x0) / n; let ticks = '';
@@ -88,4 +91,34 @@ export function line02Svg(k: number): string{ /* number line from 0 to 2 in twel
   const x0 = 22, x1 = 338, y = 40, step = (x1 - x0) / 24; let t = '';
   for (let i = 0; i <= 24; i++) { const x = x0 + i * step, major = i % 12 === 0; t += `<line x1="${x.toFixed(1)}" y1="${y - (major ? 14 : 7)}" x2="${x.toFixed(1)}" y2="${y + (major ? 14 : 7)}" ${SVG_STROKE} stroke-width="2"/>`; if (major) t += `<text x="${x.toFixed(1)}" y="${y + 36}" font-size="20" font-family="Rubik,Heebo,sans-serif" text-anchor="middle" fill="currentColor">${i / 12}</text>`; }
   return `<svg viewBox="0 0 360 84" width="360" height="84" role="img" aria-label="ישר מספרים מ-0 עד 2, מחולק לחלקים שווים, עם נקודה מסומנת"><line x1="6" y1="${y}" x2="354" y2="${y}" ${SVG_STROKE}/>${t}<circle cx="${(x0 + k * step).toFixed(1)}" cy="${y}" r="8" fill="var(--fig-fill)"/></svg>`;
+}
+
+/** One angle of a group: its size, how far it is turned, and its name. */
+export interface AngleInRow { deg: number; turn: number; label: string }
+/** Several named angles side by side, up to three in a row. Right angles carry the usual small square. */
+export function angleRowSvg(angles: AngleInRow[]): string {
+  const cell = 110, L = 54, cols = Math.min(3, angles.length), rows = Math.ceil(angles.length / cols), high = cell + 26;
+  const middle = (i: number) => (cols - 1 - i % cols + 0.5) * cell; // the first one is on the right, as in Hebrew
+  const at = (r: number, a: number): Point => [r * Math.cos(a * Math.PI / 180), -r * Math.sin(a * Math.PI / 180)];
+  const p = ([x, y]: Point) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+  const out = angles.map(({ deg, turn, label }, i) => {
+    const a = at(L, turn), b = at(L, turn + deg);
+    const xs = [0, a[0], b[0]], ys = [0, a[1], b[1]];
+    const dx = middle(i) - (Math.min(...xs) + Math.max(...xs)) / 2;
+    const dy = Math.floor(i / cols) * high + cell / 2 - (Math.min(...ys) + Math.max(...ys)) / 2;
+    const mark = deg === 90
+      ? `M${p(at(14, turn))} L${p(at(14 * Math.SQRT2, turn + 45))} L${p(at(14, turn + 90))}`
+      : `M${p(at(18, turn))} A18 18 0 0 0 ${p(at(18, turn + deg))}`;
+    return `<g transform="translate(${dx.toFixed(1)} ${dy.toFixed(1)})"><path d="M${p(a)} L0 0 L${p(b)}" ${SVG_STROKE}/><path d="${mark}" ${SVG_STROKE}/></g>`
+      + `<text x="${middle(i)}" y="${Math.floor(i / cols) * high + cell + 16}" font-size="20" font-family="Rubik,Heebo,sans-serif" font-weight="700" text-anchor="middle" fill="currentColor">${label}</text>`;
+  }).join('');
+  const names = angles.map((x) => `${x.label}: ${x.deg} מעלות`).join(', ');
+  return `<svg viewBox="0 0 ${cols * cell} ${rows * high}" width="${cols * cell}" height="${rows * high}" role="img" aria-label="${names}">${out}</svg>`;
+}
+
+/** A clock showing a whole hour. */
+export function clockSvg(hour: number): string {
+  const c = 60, hand = (len: number, turn: number, w: number) => `<line x1="${c}" y1="${c}" x2="${(c + len * Math.sin(turn)).toFixed(1)}" y2="${(c - len * Math.cos(turn)).toFixed(1)}" stroke="currentColor" stroke-width="${w}" stroke-linecap="round"/>`;
+  const nums = Array.from({ length: 12 }, (_, i) => { const t = (i + 1) * Math.PI / 6; return `<text x="${(c + 44 * Math.sin(t)).toFixed(1)}" y="${(c - 44 * Math.cos(t) + 4.5).toFixed(1)}" font-size="13" font-family="Rubik,Heebo,sans-serif" text-anchor="middle" fill="currentColor">${i + 1}</text>`; }).join('');
+  return `<svg viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="שעון שמראה ${hour}"><circle cx="${c}" cy="${c}" r="56" fill="var(--fig-empty)" stroke="currentColor" stroke-width="2.5"/>${nums}${hand(20, hour * Math.PI / 6, 5)}${hand(33, 0, 3)}<circle cx="${c}" cy="${c}" r="4" fill="var(--fig-fill)"/></svg>`;
 }

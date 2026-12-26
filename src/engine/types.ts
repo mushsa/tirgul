@@ -78,8 +78,11 @@ export interface TestDef {
   date?: string;
   /** About how long a full exam takes. */
   minutes: number;
-  /** Good to show to the girls. The checks then demand 15 full exams per level with nothing repeated. */
-  ready: boolean;
+  /**
+   * ready: may be shown to the girls. review: holds enough questions, the owner has not approved the new ones yet.
+   * short: not enough questions. The checks demand 15 full exams per level with nothing repeated, except when short.
+   */
+  stage: 'ready' | 'review' | 'short';
   topics: Record<string, string>;
   quota: Record<string, number>;
   kinds: Kind[];
