@@ -10,6 +10,7 @@ const stamp = new Intl.DateTimeFormat('he-IL', {
 
 export default defineConfig({
   base: APP,
+  cacheDir: process.env.VITE_CACHE ?? 'node_modules/.vite',
   build: { outDir: 'dist/next', emptyOutDir: true },
   plugins: [{ name: 'build-stamp', transformIndexHtml: (html) => html.replaceAll('%BUILD_STAMP%', stamp) }],
   test: { include: ['tests/*.test.ts'] },
