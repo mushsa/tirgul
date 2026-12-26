@@ -11,14 +11,9 @@
   <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="%BASE_URL%icon-180.png">
 </head>
-<body>
-  <main class="shell">
-    <img src="%BASE_URL%icon.svg" width="112" height="112" alt="">
-    <h1>התרגול החדש בהכנה</h1>
-    <p>בקרוב יהיו כאן מבחנים ותרגולים חדשים. בינתיים ממשיכות בתרגול הרגיל.</p>
-    <a href="../">לתרגול הרגיל</a>
-    <p class="stamp">★ עודכן <span dir="ltr">%BUILD_STAMP%</span></p>
-  </main>
+<body data-stamp="%BUILD_STAMP%">
+  <div id="app"></div>
+  <noscript>כדי לתרגל כאן צריך להפעיל JavaScript בדפדפן.</noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

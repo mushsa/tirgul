@@ -1,11 +1,12 @@
 /** Real progress, made by clicking through the published old pages, has to survive the move. */
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { allTests } from '../../content/index.ts';
 import { startExam } from '../../src/engine/attempt.ts';
 import { buildAll, signature } from '../../src/engine/question.ts';
 import { readLegacy, type LegacyData } from '../../src/storage/legacy.ts';
 import type { Pupil, Subject } from '../../src/engine/types.ts';
+import { test } from './touch.ts';
 
 const SITE = 'http://127.0.0.1:4311/tirgul/';
 const data: LegacyData = JSON.parse(readFileSync('content/legacy/data.json', 'utf8'));

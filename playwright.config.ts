@@ -4,6 +4,7 @@ export default defineConfig({
   testDir: 'tests/browser',
   forbidOnly: !!process.env.CI,
   reporter: 'list',
+  fullyParallel: true,
   workers: 4,
   use: { locale: 'he-IL', viewport: { width: 375, height: 740 } },
   projects: [

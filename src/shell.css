@@ -1,4 +1,0 @@
-.shell { width: min(100%, 460px); min-height: 100dvh; margin: auto; padding: max(28px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 18px; justify-content: center; text-align: center; }
-.shell img { margin: auto; }
-.shell .stamp { margin-top: 12px; }
-.shell a { display: inline-flex; min-height: var(--tap); align-items: center; justify-content: center; font-weight: 600; }

@@ -115,6 +115,57 @@
 .colors button { width: 52px; height: 52px; border-radius: 50%; border: 3px solid var(--card); outline: 2px solid var(--line); }
 .colors button[aria-pressed=true] { outline: 3px solid var(--coral); }
 
+/* Added with the working screens */
+/* After an exam only the main button stays in view, so the sticker is not hidden behind the others. */
+.after { display: contents; }
+.after .btn.primary { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); flex: none; }
+.after .btn.quiet { flex: none; }
+.bars.end div { grid-template-columns: 8.2em 1fr auto; }
+.hello .me { flex: none; }
+.hello > div { min-width: 0; overflow-wrap: anywhere; }
+.still .feedback, .feedback.still, .still .friend, .still .stars svg, .still .sticker { animation: none; }
+.btn.soft { background: var(--card); color: var(--text); box-shadow: 0 4px 0 var(--line); min-height: 54px; margin-bottom: 4px; font-size: 1.1rem; }
+.friend { margin-inline: auto; }
+.feedback .friend { margin: 0; }
+.feedback p { margin-top: 4px; }
+:is(h1, .qtext):focus { outline: none; }
+.tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 12px; }
+.tags .topic { margin: 0; }
+.topic.paper { display: inline-flex; align-items: center; gap: 4px; background: var(--amber-soft); color: var(--on-amber-soft); }
+.topbar h1 { flex: 1; text-align: center; font-size: 1.35rem; }
+.rows { display: grid; gap: 2px; }
+.note { color: var(--muted); font-size: .95rem; text-align: center; }
+.trouble { padding: 12px 16px; border-radius: var(--radius); background: var(--amber-soft); color: var(--on-amber-soft); font-size: 1rem; }
+.tile.grade { align-items: center; justify-content: center; text-align: center; min-height: 150px; flex-direction: column-reverse; font-size: 1.2rem; }
+.tile.grade b { font: 600 3.4rem/1 var(--font-display); }
+.write { display: grid; gap: 6px; text-align: start; }
+.write span { color: var(--muted); font-size: .95rem; }
+.write :is(input, textarea) { width: 100%; min-height: 54px; padding: 10px 16px; border: 2.5px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text); font: 500 1.15rem/1.5 var(--font-body); resize: vertical; }
+.write :is(input, textarea):focus { outline: none; border-color: var(--coral); }
+.elsewhere { display: grid; justify-items: center; gap: 8px; padding: 28px 18px; text-align: center; }
+.shelf { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; }
+.shelf figure { margin: 0; width: 84px; text-align: center; font-size: .82rem; line-height: 1.2; color: var(--muted); }
+.numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; margin-top: 14px; }
+.numbers button { min-height: 48px; border: 2px solid transparent; border-radius: 14px; background: var(--mint-soft); color: var(--on-mint-soft); font-weight: 600; }
+.numbers .blank { background: transparent; border: 2px dashed var(--muted); color: var(--text); }
+.yours { display: block; font-size: .8rem; font-weight: 400; }
+.said { display: grid; gap: 6px; margin-top: 14px; }
+.hints summary { display: flex; align-items: center; gap: 8px; min-height: var(--tap); cursor: pointer; }
+.hints summary::-webkit-details-marker { display: none; }
+.hints ol { margin: 0; padding-inline-start: 1.6em; display: grid; gap: 6px; }
+.past { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.past button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 8px 16px; border: 0; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); text-align: start; }
+.past b { min-width: 2.2em; font: 600 1.5rem/1 var(--font-display); text-align: center; }
+.past small { display: block; color: var(--muted); }
+.past svg { margin-inline-start: auto; color: var(--muted); }
+.step { display: grid; gap: 10px; }
+.step .btn.soft { background: var(--bg); }
+.step h2 { font-size: 1.2rem; }
+.file { position: relative; cursor: pointer; }
+.file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.sheet p { text-align: center; margin-bottom: 16px; }
+.toast { position: fixed; inset-inline: 16px; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 5; width: fit-content; max-width: 440px; margin-inline: auto; padding: 12px 20px; border-radius: var(--radius); background: var(--text); color: var(--bg); text-align: center; animation: rise .3s; }
+
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes hop { 40% { transform: translateY(-12px) rotate(-8deg); } }
@@ -142,7 +193,7 @@
   .frac-entry .slot { min-width: 130px; min-height: 64px; font-size: 2rem; }
   .frac-entry hr { width: 154px; }
   .keypad { gap: 12px; grid-template-columns: repeat(3, 1fr); }
-  .keypad [data-digit='0'] { grid-column: 2; }
+  .keypad [data-v='0'] { grid-column: 2; }
   /* A tall screen: keep question, answer and button together in the middle, not at opposite ends. */
   .grow { display: none; }
   .work-area { margin-top: auto; align-items: center; }

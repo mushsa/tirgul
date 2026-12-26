@@ -7,6 +7,8 @@
 - A question that already appeared must not come back. Do not weaken this rule or its check.
 - Every math run goes through `ltr()` / `frac()`. One exercise is one run: `ltr(\`${frac(1, 2)} ? ${frac(3, 4)}\`)`, not three runs in a row. Do not put `:` between two numbers as punctuation, it reads as division.
 - Never change the id of a published kind, or the order of its random calls: saved exams and the no-repeat history rebuild questions from them. New ideas get a new kind.
+- The nickname lives only in `tirgul:me` (`src/storage/me.ts`). It must never reach the saved progress, an export or the share text.
+- One main button (`.btn.primary`) per screen, everything tappable at least 48 px.
 - Division is written `:`. No timers, no pressure language.
 - `legacy/` is published unchanged at the site root; the girls have those links. Edits there come only from the old project's build.
 - Run `npm test` before saying something is done.

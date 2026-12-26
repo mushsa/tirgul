@@ -4,11 +4,12 @@ A static home-study site: exams and short practice rounds for upcoming school te
 
 - `src/engine/` question model, grading, no-repeat exam building
 - `src/storage/` saved progress per pupil, export and import, reading what the old site left on the device
+- `src/app/` the screens, the address after `#` that picks one, and what they share
 - `src/ui/` design tokens and rendering
 - `content/` question kinds, one folder per school test, `shared/` for the question bank; `content/index.ts` lists what the checks cover
 - `legacy/` the previous pages, published unchanged at the site root
 - `tools/` build steps, privacy scan, dev harness
-- `design/` dev only: screen designs, and `bank.html`, which shows every question kind with its answer
+- `design/bank.html` dev only: shows every question kind with its answer
 
 The new app is published under `/tirgul/next/` until it replaces the old pages.
 
@@ -22,6 +23,7 @@ The new app is published under `/tirgul/next/` until it replaces the old pages.
 | `npm run preview` | Serves `dist/` at http://localhost:4310/tirgul/next/ |
 | `npm run capacity` | How many full exams each test holds before its questions run out |
 | `npm run legacy-data` | Rebuilds the list that converts progress saved by the old site. Only needed if `legacy/` changes |
+| `npx tsx tools/shots.ts <folder>` | Pictures of every screen with example progress. Needs `npm run preview` |
 | `npm test` | Build and all five gates |
 
 ## The five gates
@@ -29,7 +31,7 @@ The new app is published under `/tirgul/next/` until it replaces the old pages.
 1. `gate:kinds`: every kind over 3,000 seeds; at least 30 versions each, unless marked `small` with a reason. `parity.test.ts` proves that every ported kind equals the old site's.
 2. `gate:exams`: 40 exams in a row per level: a question returns only when nothing new is left. A test that is not `short` must give 15 full exams. Also scoring and storage.
 3. `gate:browser`: math runs left to right, measured by glyph position in Chromium and WebKit.
-4. `gate:browser`: no overflow at 375 px; also contrast, offline use and the old addresses.
+4. `gate:browser`: no overflow at 375 px; also whole exams and practice rounds on the built site, moving progress, contrast, offline use and the old addresses.
 5. `gate:privacy`: no personal details in the site, the source or outgoing commits.
 
 Gate 5 reads names from `private/forbidden.txt`, which is git-ignored and exists only on the owner's computer. The push guard runs it before every push. CI has no list, so there it checks general patterns only.
