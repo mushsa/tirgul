@@ -1,6 +1,7 @@
 /** What a device keeps for one pupil, and its stored form. No name or nickname is ever part of it. */
 import type { Attempt, Progress } from '../engine/attempt.ts';
 import { newHistory, type History } from '../engine/exam.ts';
+import type { Round } from '../engine/round.ts';
 import type { Answer, Pupil, Subject } from '../engine/types.ts';
 
 export const VERSION = 1;
@@ -8,16 +9,27 @@ export const SUBJECTS: Subject[] = ['math', 'english'];
 
 /** Results of the old phone practice, by kind. A copy of what the old page holds, replaced on every import. */
 export interface OldPractice { stars: number; kinds: Record<string, { right: number; wrong: number; missed: boolean }> }
-export interface Save extends Progress { pupil: Pupil; oldPractice: Partial<Record<Subject, OldPractice>> }
+/** How a kind went in quick practice. */
+export interface Practised { right: number; wrong: number; at: number }
+export interface Save extends Progress {
+  pupil: Pupil;
+  oldPractice: Partial<Record<Subject, OldPractice>>;
+  practice: Record<Subject, Record<string, Practised>>;
+  /** The round she is in the middle of. Belongs to this device: not merged. */
+  rounds: Partial<Record<Subject, Round>>;
+  /** Days with a finished exam or round, YYYY-MM-DD, sorted. */
+  days: string[];
+  /** "test:topic" -> when it was earned. */
+  earned: Record<string, number>;
+}
 
 export const newSave = (pupil: Pupil): Save => ({
   pupil, history: { math: newHistory(), english: newHistory() }, attempts: [], oldPractice: {},
+  practice: { math: {}, english: {} }, rounds: {}, days: [], earned: {},
 });
 
 interface StoredHistory { seen: string; kindAt: Record<string, number> }
-export interface Stored {
-  v: number; pupil: Pupil; history: Record<Subject, StoredHistory>; attempts: Attempt[]; oldPractice: Save['oldPractice'];
-}
+export type Stored = Omit<Save, 'history'> & { v: number; history: Record<Subject, StoredHistory> };
 
 /** The questions of one exam share a time, so they are kept as "time:signature,signature;…". */
 export function packSeen(seen: History['seen']): string {
@@ -38,7 +50,7 @@ export function unpackSeen(text: string): History['seen'] {
 
 export function toStored(s: Save): Stored {
   const pack = (h: History): StoredHistory => ({ seen: packSeen(h.seen), kindAt: Object.fromEntries(h.kindAt) });
-  return { v: VERSION, pupil: s.pupil, history: { math: pack(s.history.math), english: pack(s.history.english) }, attempts: s.attempts, oldPractice: s.oldPractice };
+  return { v: VERSION, ...s, history: { math: pack(s.history.math), english: pack(s.history.english) } };
 }
 
 type Loose = Record<string, unknown>;
@@ -66,11 +78,19 @@ const isAnswer = (x: unknown): x is Answer =>
   x == null || typeof x === 'string' || (Array.isArray(x) && x.every((y) => typeof y === 'string'))
   || (isObject(x) && typeof x.n === 'string' && typeof x.d === 'string');
 
+const isItem = (i: unknown) => isObject(i) && typeof i.id === 'string' && typeof i.seed === 'string';
+
+function isRound(x: unknown): x is Round {
+  return isObject(x) && typeof x.id === 'string' && typeof x.testId === 'string' && SUBJECTS.includes(x.subject as Subject)
+    && Array.isArray(x.items) && x.items.every(isItem) && Array.isArray(x.answers) && x.answers.length === x.items.length && x.answers.every(isAnswer)
+    && isTime(x.at) && isTime(x.right) && typeof x.checked === 'boolean';
+}
+
 function isAttempt(x: unknown): x is Attempt {
   return isObject(x) && typeof x.id === 'string' && typeof x.testId === 'string' && SUBJECTS.includes(x.subject as Subject)
     && (x.mode === 'exam' || x.mode === 'redo') && (x.level === 'same' || x.level === 'hard')
     && ['open', 'abandoned', 'done'].includes(x.status as string) && isTime(x.createdAt) && isTime(x.updatedAt)
-    && Array.isArray(x.items) && x.items.every((i) => isObject(i) && typeof i.id === 'string' && typeof i.seed === 'string')
+    && Array.isArray(x.items) && x.items.every(isItem)
     && Array.isArray(x.answers) && x.answers.length === x.items.length && x.answers.every(isAnswer);
 }
 
@@ -87,9 +107,18 @@ export function fromStored(raw: unknown): Save {
     return { seen: unpackSeen(h.seen), kindAt: new Map(kindAt) };
   };
   if (!d.attempts.every(isAttempt)) throw new Error('bad attempt');
+  // Small extras: a part that makes no sense is left out, not worth losing the rest for.
+  const table = <T>(x: unknown, ok: (v: unknown) => v is T): Record<string, T> =>
+    Object.fromEntries(Object.entries(isObject(x) ? x : {}).filter((e): e is [string, T] => ok(e[1])));
+  const isPractised = (v: unknown): v is Practised => isObject(v) && isTime(v.right) && isTime(v.wrong) && isTime(v.at);
+  const practice = isObject(d.practice) ? d.practice : {};
   return {
     pupil: d.pupil, history: { math: read('math'), english: read('english') }, attempts: d.attempts,
     oldPractice: isObject(d.oldPractice) ? d.oldPractice as Save['oldPractice'] : {},
+    practice: { math: table(practice.math, isPractised), english: table(practice.english, isPractised) },
+    rounds: table(d.rounds, isRound),
+    days: Array.isArray(d.days) ? d.days.filter((x): x is string => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x)) : [],
+    earned: table(d.earned, isTime),
   };
 }
 
@@ -106,7 +135,13 @@ export function merge(into: Save, from: Save): void {
     later(into.history[s].kindAt, from.history[s].kindAt);
     const practice = from.oldPractice[s];
     if (practice && practice.stars >= (into.oldPractice[s]?.stars ?? 0)) into.oldPractice[s] = practice;
+    for (const [id, p] of Object.entries(from.practice[s])) {
+      const mine = into.practice[s][id];
+      if (!mine || p.right + p.wrong > mine.right + mine.wrong) into.practice[s][id] = { ...p };
+    }
   }
+  into.days = [...new Set([...into.days, ...from.days])].sort();
+  for (const [key, at] of Object.entries(from.earned)) into.earned[key] = Math.min(at, into.earned[key] ?? Infinity);
   const mine = new Map(into.attempts.map((a) => [a.id, a]));
   for (const a of from.attempts) {
     const b = mine.get(a.id);

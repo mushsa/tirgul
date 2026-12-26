@@ -85,5 +85,7 @@ export interface TestDef {
   stage: 'ready' | 'review' | 'short';
   topics: Record<string, string>;
   quota: Record<string, number>;
+  /** The sticker each topic earns, by its name in src/ui/art.ts. */
+  stickers?: Record<string, string>;
   kinds: Kind[];
 }

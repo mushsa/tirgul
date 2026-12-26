@@ -25,5 +25,5 @@ export function loadLegacyBank(page = 'legacy/exams.html'): OldBank {
 
 /** The old test each new one came from. */
 export const OLD_SUBJECT: Record<string, string> = {
-  'g5-math-2027-01-midyear': 'g5-math-new', 'g5-english': 'g5-english-new', 'g3-math': 'g3-math-new', 'g3-english': 'g3-english-new',
+  'g5-math-2026-12-midyear': 'g5-math-new', 'g5-english': 'g5-english-new', 'g3-math': 'g3-math-new', 'g3-english': 'g3-english-new',
 };

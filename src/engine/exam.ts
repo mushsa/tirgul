@@ -33,9 +33,9 @@ const MIX: Record<ExamLevel, { 1: number; 3: number }> = { same: { 1: 0.2, 3: 0.
 /** Random versions tried before a kind counts as used up. */
 const TRIES = 60;
 
-interface Version { seed: string; /** -1 when never seen */ age: number }
+export interface Version { seed: string; /** -1 when never seen */ age: number }
 
-function findVersion(kind: Kind, seen: History['seen'], random: () => number): Version {
+export function findVersion(kind: Kind, seen: History['seen'], random: () => number): Version {
   let oldest: Version | null = null;
   for (let t = 0; t < TRIES; t++) {
     const seed = Math.floor(random() * 2 ** 48).toString(36);

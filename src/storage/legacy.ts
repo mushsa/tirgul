@@ -1,9 +1,10 @@
 /** Reads the progress the old site left on this device. Read only: the old pages keep working as they are. */
-import { bankOf, score, type Attempt } from '../engine/attempt.ts';
+import { bankOf, openAttempt, score, type Attempt } from '../engine/attempt.ts';
 import { remember } from '../engine/exam.ts';
 import { build, buildAll, signature } from '../engine/question.ts';
+import { addDay, dayOf } from '../engine/rewards.ts';
 import type { Answer, Item, Pupil, Subject, TestDef } from '../engine/types.ts';
-import { newSave, type Save } from './save.ts';
+import { merge, newSave, type Save } from './save.ts';
 
 type Loose = Record<string, unknown>;
 const isObject = (x: unknown): x is Loose => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -19,6 +20,8 @@ export interface LegacyData {
   phone: Record<string, number[]>;
 }
 export const PHONE_SEED = 't';
+/** Smaller numbers stand for an order, not a time. */
+const REAL_DATE = Date.UTC(2020, 0);
 
 const PHONE: { key: string; pupil: Pupil; subject: Subject }[] = [
   { key: 'mathPractice.v1', pupil: 'g5', subject: 'math' },
@@ -41,6 +44,18 @@ function readItems(a: Loose, exams: LegacyData['exams']): Item[] {
   return only ? all.filter((i) => only.includes(i.id)) : all;
 }
 
+/**
+ * Adds what the old site holds now. Runs on every visit, since the old pages stay in use for a while.
+ * An exam open here stays open: one left open on the old site does not push it aside.
+ */
+export function mergeLegacy(into: Save, old: Save): void {
+  for (const a of old.attempts) {
+    const here = openAttempt(into, a.subject);
+    if (a.status === 'open' && here && here.id !== a.id) a.status = 'abandoned';
+  }
+  merge(into, old);
+}
+
 /** Null when the old site left nothing for this pupil. Merge the result into the store; doing so again is harmless. */
 export function readLegacy(pupil: Pupil, tests: TestDef[], data: LegacyData, get: (key: string) => string | null): Save | null {
   const save = newSave(pupil);
@@ -57,6 +72,7 @@ export function readLegacy(pupil: Pupil, tests: TestDef[], data: LegacyData, get
     remember(save.history[a.subject], bank[a.subject], items, a.createdAt);
     const percent = a.status === 'done' ? { percent: score(buildAll(bank[a.subject], items), answers).percent } : {};
     save.attempts.push({ ...a, items, answers, ...percent });
+    if (a.status === 'done' && a.updatedAt > REAL_DATE) addDay(save.days, dayOf(a.updatedAt));
   };
 
   const old = Object.values(parse('exam-room:attempts')).filter(isObject)

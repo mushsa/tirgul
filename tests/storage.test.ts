@@ -179,7 +179,7 @@ describe('progress of the old site', () => {
     expect(save.attempts[2]!.answers).toEqual([null, 'o1']);
     expect(save.attempts[0]!.percent).toBeTypeOf('number');
     const seen = save.history.math.seen;
-    for (const s of sigs('g5-math-2027-01-midyear', [['n1', 's1'], ['bf11', 's2'], ['n4', 'seed1'], ['g1', 'seed1']])) expect(seen.has(s)).toBe(true);
+    for (const s of sigs('g5-math-2026-12-midyear', [['n1', 's1'], ['bf11', 's2'], ['n4', 'seed1'], ['g1', 'seed1']])) expect(seen.has(s)).toBe(true);
   });
 
   it('phone practice: small kinds are recognised from the hash alone', () => {
