@@ -1893,8 +1893,409 @@ const EXAMS = {
 const EXAM_ORDER = Object.keys(EXAMS);
 /* ---------- one exam per subject, made new each time: same level or harder, and no question comes back ---------- */
 const uniqKinds = arrs => { const seen = new Set(); return arrs.flat().filter(d => !seen.has(d.id) && seen.add(d.id)); };
+/* ---------- Grade 5: exercises in the style of the class workbook (order of operations, multiplication and division, word problems, expanding and reducing fractions) ---------- */
+const X = s => `<br><span class="ltr">${s}</span>`;
+const ORDER_RULES = 'קודם פותרים את מה שבסוגריים. אחר כך כפל וחילוק, ורק בסוף חיבור וחיסור.';
+const LEFT_RIGHT = 'כשיש רק חיבור וחיסור, או רק כפל וחילוק, פותרים לפי הסדר משמאל לימין.';
+const signOf = (a, b) => a < b ? '<' : a > b ? '>' : '=';
+const cmpText = (L, R) => `בלי לחשב במדויק, איזה סימן מתאים במקום הריבוע?${X(`${L} &nbsp;☐&nbsp; ${R}`)}`;
+function bricksSvg(rows){ /* rows from the top; each brick is the product of the two bricks under it */
+  const bw = 78, bh = 44, W = 4 * bw + 8; let out = '';
+  rows.forEach((row, ri) => { const x0 = 4 + (4 - row.length) * bw / 2; row.forEach((v, i) => { const x = x0 + i * bw, y = 4 + ri * bh; out += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" fill="${v === '?' ? 'var(--accent-soft)' : 'var(--bg)'}" stroke="currentColor" stroke-width="2.5"/><text x="${x + bw / 2}" y="${y + bh / 2 + 7}" font-size="19" font-family="Rubik,Heebo,sans-serif" font-weight="${v === '?' ? 700 : 500}" text-anchor="middle" fill="currentColor">${v == null ? '' : v === '?' ? '?' : fmt(v)}</text>`; }); });
+  return `<svg viewBox="0 0 ${W} ${rows.length * bh + 8}" width="${W}" height="${rows.length * bh + 8}" role="img" aria-label="תבנית לבנים: כל מספר הוא מכפלה של שני המספרים שמתחתיו">${out}</svg>`;
+}
+function line02Svg(k){ /* number line from 0 to 2 in twelfths, with a point at k twelfths */
+  const x0 = 22, x1 = 338, y = 40, step = (x1 - x0) / 24; let t = '';
+  for (let i = 0; i <= 24; i++) { const x = x0 + i * step, major = i % 12 === 0; t += `<line x1="${x.toFixed(1)}" y1="${y - (major ? 14 : 7)}" x2="${x.toFixed(1)}" y2="${y + (major ? 14 : 7)}" ${SVG_STROKE} stroke-width="2"/>`; if (major) t += `<text x="${x.toFixed(1)}" y="${y + 36}" font-size="20" font-family="Rubik,Heebo,sans-serif" text-anchor="middle" fill="currentColor">${i / 12}</text>`; }
+  return `<svg viewBox="0 0 360 84" width="360" height="84" role="img" aria-label="ישר מספרים מ-0 עד 2, מחולק לחלקים שווים, עם נקודה מסומנת"><line x1="6" y1="${y}" x2="354" y2="${y}" ${SVG_STROKE}/>${t}<circle cx="${(x0 + k * step).toFixed(1)}" cy="${y}" r="8" fill="var(--accent)"/></svg>`;
+}
+const G5_BOOK = [
+  /* ---- סדר פעולות החשבון ---- */
+  { id:'bo1', topic:'numbers', level:1, type:'num', make(r){
+      const k = r.int(0, 3); let ex, ans, how;
+      if (k === 0) { const b = r.int(2, 5), c = r.int(2, 4), a = b * c + r.int(3, 12); ex = `${a} − ${b} × ${c}`; ans = a - b * c; how = `קודם הכפל: ${b} × ${c} = ${b * c}. אחר כך: ${a} − ${b * c} = ${ans}.`; }
+      else if (k === 1) { const a = r.int(12, 30), b = r.int(3, 9), c = r.int(2, 8); ex = `${a} − ${b} + ${c}`; ans = a - b + c; how = `פותרים משמאל לימין: ${a} − ${b} = ${a - b}, ואז ${a - b} + ${c} = ${ans}.`; }
+      else if (k === 2) { const d = r.int(3, 8), q = r.int(2, 9), c = r.int(1, 4); ex = `${d * q} : (${d + c} − ${c})`; ans = q; how = `קודם הסוגריים: ${d + c} − ${c} = ${d}. אחר כך: ${d * q} : ${d} = ${q}.`; }
+      else { const b = r.int(2, 6), q = r.int(2, 9), c = r.int(2, 5); ex = `${b * q} : ${b} × ${c}`; ans = q * c; how = `פותרים משמאל לימין: ${b * q} : ${b} = ${q}, ואז ${q} × ${c} = ${ans}.`; }
+      return { text: `פתרי את התרגיל:${X(ex + ' =')}`, answer: ans, hints: [ORDER_RULES, LEFT_RIGHT, 'סמני לעצמך איזו פעולה עושים ראשונה, ופתרי אותה לבד.'], solution: how };
+  }},
+  { id:'bo2', topic:'numbers', level:2, type:'num', make(r){
+      const k = r.int(0, 5); let ex, ans, how;
+      if (k === 0) { const a = r.int(12, 48) * 100, b = r.int(2, 9) * 100; ex = `${fmt(a)} + ${b} : 100`; ans = a + b / 100; how = `קודם החילוק: ${b} : 100 = ${b / 100}. אחר כך: ${fmt(a)} + ${b / 100} = ${fmt(ans)}.`; }
+      else if (k === 1) { const a = r.int(3, 9), c = r.pick([20, 30, 40, 50]); ex = `${a} + ${a} × ${c}`; ans = a + a * c; how = `קודם הכפל: ${a} × ${c} = ${a * c}. אחר כך: ${a} + ${a * c} = ${ans}.`; }
+      else if (k === 2) { const b = r.pick([2, 4, 5]), c = r.pick([20, 40]), a = b * c * r.pick([1, 2, 3]); ex = `${a} : (${b} × ${c})`; ans = a / (b * c); how = `קודם הסוגריים: ${b} × ${c} = ${b * c}. אחר כך: ${a} : ${b * c} = ${ans}.`; }
+      else if (k === 3) { const b = r.pick([2, 4, 5]), c = r.pick([20, 40]), a = b * c; ex = `${a} : ${b} × ${c}`; ans = a / b * c; how = `אין סוגריים, אז פותרים משמאל לימין: ${a} : ${b} = ${a / b}, ואז ${a / b} × ${c} = ${fmt(ans)}.`; }
+      else if (k === 4) { const d = r.pick([40, 60, 90]), q = r.int(3, 8), m = r.int(3, 7); ex = `${d * q} : ${d} + ${m} × 100`; ans = q + m * 100; how = `קודם החילוק והכפל: ${d * q} : ${d} = ${q}, וגם ${m} × 100 = ${m * 100}. אחר כך: ${q} + ${m * 100} = ${ans}.`; }
+      else { const a = r.pick([200, 400, 600, 800]), p = a - r.int(3, 9) * 10; ex = `${a} + ${a} : (${p} + ${a - p})`; ans = a + 1; how = `קודם הסוגריים: ${p} + ${a - p} = ${a}. אחר כך החילוק: ${a} : ${a} = 1. בסוף: ${a} + 1 = ${ans}.`; }
+      return { text: `פתרי את התרגיל:${X(ex + ' =')}`, answer: ans, hints: [ORDER_RULES, LEFT_RIGHT, 'כתבי מתחת לתרגיל את התוצאה של הפעולה הראשונה, ורק אז המשיכי.'], solution: how };
+  }},
+  { id:'bo3', topic:'numbers', level:2, type:'mc', make(r){
+      const k = r.int(0, 3); let L, R, lv, rv, why;
+      if (k === 0) { const a = r.pick([99, 37, 48]), b = r.pick([16, 25, 12]), c = r.pick([4, 5, 2]); L = `${a} × ${b} × ${c}`; R = `${a} × (${b} × ${c})`; lv = rv = a * b * c; why = 'כשיש רק כפל, הסוגריים לא משנים את התוצאה.'; }
+      else if (k === 1) { const a = r.int(31, 78) * 10, b = r.int(31, 78) * 10, c = r.int(2, 4); L = `${a} + ${b} × ${c}`; R = `(${a} + ${b}) × ${c}`; lv = a + b * c; rv = (a + b) * c; why = `בצד שמאל כופלים ב-${c} רק את ${b}. בצד ימין כופלים ב-${c} גם את ${a}, ולכן התוצאה גדולה יותר.`; }
+      else if (k === 2) { const a = r.int(1200, 2900), b = r.int(2, 4), c = 10; L = `(${fmt(a)} × ${b}) + ${c}`; R = `${fmt(a)} × (${b} + ${c})`; lv = a * b + c; rv = a * (b + c); why = `בצד שמאל כופלים את ${fmt(a)} ב-${b} ומוסיפים רק ${c}. בצד ימין כופלים את ${fmt(a)} ב-${b + c}, וזה הרבה יותר.`; }
+      else { const a = r.pick([20000, 10000, 5000]), b = r.int(12, 19), c = r.int(2, 4); L = `${fmt(a)} − (${b} × ${c})`; R = `(${fmt(a)} − ${b}) × ${c}`; lv = a - b * c; rv = (a - b) * c; why = `בצד שמאל מורידים מעט מ-${fmt(a)}. בצד ימין כופלים מספר שקרוב ל-${fmt(a)} ב-${c}, ולכן התוצאה גדולה יותר.`; }
+      return { text: cmpText(L, R), options: SIGN_OPTS(signOf(lv, rv)), hints: ['בשני הצדדים אותם מספרים באותו סדר. רק מקום הסוגריים שונה.', 'בדקי בכל צד: איזו פעולה עושים ראשונה בגלל הסוגריים?', 'חשבי מה גדול יותר בלי לחשב עד הסוף: באיזה צד כופלים מספר גדול יותר?'], solution: why };
+  }},
+  { id:'bo4', topic:'numbers', level:2, type:'mc', make(r){
+      const n = r.int(120, 9400), m = r.int(21, 98); const k = r.int(0, 7); let L, R, lv, rv, why;
+      if (k === 0) { L = `${fmt(n)} + 1`; R = `${fmt(n)} × 1`; lv = n + 1; rv = n; why = 'כשכופלים ב-1 המספר לא משתנה. כשמוסיפים 1 הוא גדל.'; }
+      else if (k === 1) { L = `${fmt(n)} × 0`; R = `${fmt(n)} − 0`; lv = 0; rv = n; why = 'כל מספר כפול 0 הוא 0. כשמחסרים 0 המספר לא משתנה.'; }
+      else if (k === 2) { L = `${fmt(n)} × 0`; R = `${m} + 0`; lv = 0; rv = m; why = `${fmt(n)} × 0 = 0, ואילו ${m} + 0 = ${m}.`; }
+      else if (k === 3) { L = `${fmt(n)} × 1`; R = `${fmt(n)} : 1`; lv = rv = n; why = 'כפל ב-1 וחילוק ב-1 לא משנים את המספר.'; }
+      else if (k === 4) { L = `0 : ${m}`; R = `${fmt(n)} × 0`; lv = rv = 0; why = '0 חלקי כל מספר הוא 0, וכל מספר כפול 0 הוא 0.'; }
+      else if (k === 5) { L = `${fmt(n)} : 1`; R = `${fmt(n)} − 1`; lv = n; rv = n - 1; why = 'חילוק ב-1 לא משנה את המספר. חיסור של 1 מקטין אותו.'; }
+      else if (k === 6) { const a = r.int(2, 9); L = `${a} × 1 × 1 × 1 × 1`; R = `${a} × 1 × 1`; lv = rv = a; why = 'כפל ב-1 לא משנה את המספר, לא משנה כמה פעמים כופלים.'; }
+      else { const a = r.int(21, 73) * 10, b = r.int(21, 73) * 10; L = `${a} × ${b} × 3 × 0 × 5`; R = `${a} × ${b}`; lv = 0; rv = a * b; why = 'בצד שמאל יש כפל ב-0, ולכן כל המכפלה היא 0.'; }
+      return { text: cmpText(L, R), options: SIGN_OPTS(signOf(lv, rv)), hints: ['חפשי בתרגילים את המספרים 0 ו-1. הם מיוחדים.', 'כפל ב-1 וחילוק ב-1 לא משנים את המספר. חיבור וחיסור של 0 לא משנים את המספר.', 'כל מספר כפול 0 הוא 0.'], solution: why };
+  }},
+  { id:'bo5', topic:'numbers', level:2, type:'num', make(r){
+      const k = r.int(0, 4); let ex, ans, how;
+      if (k === 0) { const a = r.int(11, 39) * 1000 + r.pick([400, 300, 600, 700]), c = r.int(11, 39) * 1000 + 1000 - a % 1000, b = r.int(11, 28) * 1000 + r.pick([500, 200, 800]); ex = `${fmt(a)} + ${fmt(b)} + ${fmt(c)}`; ans = a + b + c; how = `נוח לחבר קודם את ${fmt(a)} ואת ${fmt(c)}: ${fmt(a)} + ${fmt(c)} = ${fmt(a + c)}. אחר כך: ${fmt(a + c)} + ${fmt(b)} = ${fmt(ans)}.`; }
+      else { const [p, q] = [[2, 5], [250, 4], [25, 4], [50, 20], [5, 200]][k % 5]; const n = r.int(13, 97); ex = r.pick([true, false]) ? `${p} × ${n} × ${q}` : `${n} × ${p} × ${q}`; ans = p * q * n; how = `נוח לכפול קודם את ${p} ב-${q}: ${p} × ${q} = ${fmt(p * q)}. אחר כך: ${fmt(p * q)} × ${n} = ${fmt(ans)}.`; }
+      return { text: `פתרי בדרך נוחה:${X(ex + ' =')}`, answer: ans, hints: ['כשיש רק חיבור או רק כפל, מותר לשנות את הסדר של המספרים.', 'חפשי שני מספרים שנוח לחבר או לכפול אותם, כך שיתקבל מספר עגול.', 'אחרי שקיבלת מספר עגול, החישוב עם המספר השלישי קל.'], solution: how };
+  }},
+  { id:'bo6', topic:'numbers', level:2, type:'num', make(r){
+      const k = r.int(0, 6); const N = r.int(1200, 9800); let ex, ans, how;
+      if (k === 0) { ex = `${fmt(N)} − ___ = ${fmt(N)}`; ans = 0; how = 'התוצאה שווה למספר שהתחלנו ממנו, אז לא הורידו כלום. המספר החסר הוא 0.'; }
+      else if (k === 1) { const a = r.pick([16, 12, 14]), m = r.int(1, 3); ex = `${a} × ___ × 200 = ${fmt(a * m * 200)}`; ans = m; how = `${a} × 200 = ${fmt(a * 200)}. כדי להגיע ל-${fmt(a * m * 200)} צריך לכפול ב-${m}.`; }
+      else if (k === 2) { const a = r.pick([80, 40, 20]), base = r.int(11, 28) * 100 + 20; ex = `${a} × ___ + ${fmt(base)} = ${fmt(base + a)}`; ans = 1; how = `ההפרש בין ${fmt(base + a)} ל-${fmt(base)} הוא ${a}. לכן ${a} × ___ = ${a}, והמספר החסר הוא 1.`; }
+      else if (k === 3) { const b = r.int(120, 480), d = r.int(3, 9); ex = `___ : ${d} + ${b} = ${b}`; ans = 0; how = `התוצאה נשארה ${b}, אז הוסיפו 0. רק 0 חלקי ${d} נותן 0.`; }
+      else if (k === 4) { const a = r.pick([600, 400, 900]); ex = `${a} × ___ + ${fmt(N)} = ${fmt(N)}`; ans = 0; how = `התוצאה נשארה ${fmt(N)}, אז הוסיפו 0. ${a} כפול 0 הוא 0.`; }
+      else if (k === 5) { const q = r.pick([60, 30, 20]), m = r.pick([1, 2, 3]); ex = `${q * 10 * m} : ___ : 10 = ${q}`; ans = m; how = `${q * 10 * m} : ${m} = ${q * 10}, ואז ${q * 10} : 10 = ${q}.`; }
+      else { const a = r.int(4, 9), b = r.int(2, 5); ex = `10 × ${a} − (${a * 5 + b * 5} − ${b * 5}) × ___ = 0`; ans = 2; how = `10 × ${a} = ${10 * a}. בסוגריים: ${a * 5 + b * 5} − ${b * 5} = ${a * 5}. כדי לקבל 0 צריך להוריד ${10 * a}, כלומר ${a * 5} × 2.`; }
+      return { text: `איזה מספר חסר בתרגיל?${X(ex)}`, answer: ans, hints: ['זכרי את התכונות של 0 ושל 1: חיבור של 0 וכפל ב-1 לא משנים את המספר, וכפל ב-0 נותן 0.', 'הסתכלי על התוצאה. במה היא שונה מהמספרים שבתרגיל?', 'אחרי שמצאת מספר, הציבי אותו בתרגיל ובדקי לפי סדר הפעולות.'], solution: how };
+  }},
+  { id:'bo7', topic:'numbers', level:3, type:'num', notebook:true, make(r){
+      const k = r.int(0, 3); let ex, ans, how;
+      if (k === 0) { const N = r.int(21, 48) * 100 + 20, c = r.int(31, 45), d = r.pick([2, 4, 8]); ex = `${fmt(N)} + 8 : (${c + d} − ${c}) + 8`; ans = N + 8 / d + 8; how = `סוגריים: ${c + d} − ${c} = ${d}. חילוק: 8 : ${d} = ${8 / d}. ואז: ${fmt(N)} + ${8 / d} + 8 = ${fmt(ans)}.`; }
+      else if (k === 1) { const N = r.int(21, 68) * 100, a = r.int(5, 9), b = r.int(4, 9), top = r.pick([500, 300, 800]); ex = `${fmt(N)} + ${top} : (${a} × ${b} + ${100 - a * b})`; ans = N + top / 100; how = `סוגריים: ${a} × ${b} = ${a * b}, ואז ${a * b} + ${100 - a * b} = 100. חילוק: ${top} : 100 = ${top / 100}. ואז: ${fmt(N)} + ${top / 100} = ${fmt(ans)}.`; }
+      else if (k === 2) { const N = r.int(5100, 9800), M = r.int(1200, 4800), a = r.pick([6, 8]), b = a / 2; ex = `${fmt(N)} − ${fmt(M)} × (${a} × ${a} − ${b} × ${2 * a})`; ans = N; how = `סוגריים: ${a} × ${a} = ${a * a}, וגם ${b} × ${2 * a} = ${a * a}, ולכן בסוגריים יוצא 0. ${fmt(M)} × 0 = 0, ולכן התוצאה היא ${fmt(N)}.`; }
+      else { const N = r.int(12, 28) * 1000 + r.int(1, 9) * 100 + 65, a = N % 1000, b = r.int(201, 480); ex = `${fmt(N)} − ${a} − ${b} + ${b} − 1`; ans = N - a - 1; how = `פותרים משמאל לימין. ${fmt(N)} − ${a} = ${fmt(N - a)}. אחר כך מורידים ${b} ומוסיפים ${b}, וזה לא משנה כלום. בסוף מורידים 1: ${fmt(ans)}.`; }
+      return { text: `פתרי את התרגיל:${X(ex + ' =')}`, answer: ans, hints: [ORDER_RULES, 'בתוך הסוגריים פותרים לפי אותם כללים: קודם כפל, אחר כך חיבור וחיסור.', 'שימי לב אם יוצא 0 בסוגריים, או אם מורידים ומוסיפים את אותו מספר.'], solution: how };
+  }},
+  { id:'bo8', topic:'numbers', level:3, type:'mc', make(r){
+      const sets = [[1, '10,000 : 1,000 : (100 : 10)'], [11, '(10,000 + 1,000) : 100 : 10'], [10000, '10,000 × (1,000 : 100 : 10)'], [20, '10,000 : 1,000 + 100 : 10'], [9000, '10,000 − 1,000 × (100 : 10)' ], [10990, '10,000 + 1,000 − 100 : 10'], [100, '10,000 : (1,000 : 100 × 10)']];
+      const [good, ...rest] = r.shuffle(sets);
+      return { text: `בתרגיל חסרים סימני פעולה וסוגריים:${X(`10,000 ☐ 1,000 ☐ 100 ☐ 10 = ${fmt(good[0])}`)}<br>איזו השלמה נכונה?`, options: [good, ...rest.slice(0, 3)].map((s, i) => ({ html: ltr(s[1]), ok: i === 0 })),
+        hints: ['פתרי כל אחת מהאפשרויות לפי סדר הפעולות, ובדקי איזו נותנת את התוצאה.', ORDER_RULES, `התוצאה צריכה להיות ${fmt(good[0])}. אפשר לפסול מהר אפשרויות שהתוצאה שלהן גדולה או קטנה מדי.`], solution: eq(`${good[1]} = ${fmt(good[0])}`) };
+  }},
+  { id:'bo9', topic:'numbers', level:2, type:'mc', make(r){
+      const k = r.int(0, 4); let L, R, lv, rv, why;
+      if (k === 0) { const a = r.int(310, 980), b = r.int(21, 95); L = `${a} − ${b} + ${b}`; R = `${a}`; lv = rv = a; why = `מורידים ${b} ומוסיפים ${b}, אז חוזרים ל-${a}.`; }
+      else if (k === 1) { const [a, b, c] = r.pick([[64, 8, 4], [48, 4, 2], [72, 6, 3]]); L = `${a} : ${b} : ${c}`; R = `${a} : ${b / c}`; lv = a / b / c; rv = a / (b / c); why = `בצד שמאל מחלקים ב-${b} ואז שוב ב-${c}, כלומר ב-${b * c} בסך הכול. בצד ימין מחלקים רק ב-${b / c}. כשמחלקים במספר גדול יותר, התוצאה קטנה יותר.`; }
+      else if (k === 2) { const a = r.pick([40, 30, 60]), b = r.int(51, 98), c = r.pick([480, 370, 560]); L = `${a} + ${b} + ${c}`; R = `${a + c} + ${b}`; lv = rv = a + b + c; why = `${a} + ${c} = ${a + c}, ולכן שני הצדדים שווים.`; }
+      else if (k === 3) { const n = r.int(21, 98) * 10, m = r.int(21, 98); L = `${n} : (${m} : ${m})`; R = `${n} × (${m} : ${m})`; lv = rv = n; why = `${m} : ${m} = 1. חילוק ב-1 וכפל ב-1 לא משנים את המספר.`; }
+      else { const n = r.int(210, 980), m = r.int(210, 980); L = `${n} − (${m} − ${m})`; R = `${n} × (${m} − ${m})`; lv = n; rv = 0; why = `${m} − ${m} = 0. בצד שמאל מחסרים 0 ונשאר ${n}. בצד ימין כופלים ב-0 ומקבלים 0.`; }
+      return { text: cmpText(L, R), options: SIGN_OPTS(signOf(lv, rv)), hints: ['אל תחשבי הכול. חפשי מה משותף לשני הצדדים ומה שונה.', 'בדקי אם יש סוגריים שהתוצאה שלהם 0 או 1.', LEFT_RIGHT], solution: why };
+  }},
+  { id:'bo10', topic:'numbers', level:1, type:'mc', make(r){
+      const big = r.pick([true, false]); const a = r.int(12, 20), b = r.int(2, 4), c = r.int(2, 3); const d = r.int(3, 6), q = r.int(4, 8), e = r.int(1, 3);
+      const items = [[`${a} − ${b} × ${c}`, a - b * c], [`${a} − ${b} + ${c}`, a - b + c], [`${d * q} : (${d + e} − ${e})`, q], [`${b * 12} : ${b} × ${c}`, 12 * c]];
+      const vals = items.map(x => x[1]); const target = big ? Math.max(...vals) : Math.min(...vals); if (vals.filter(v => v === target).length > 1) items[2][1] = target + (big ? -1 : 1), items[2][0] = `${d * (target + (big ? -1 : 1))} : (${d + e} − ${e})`;
+      return { text: `פתרי את ארבעת התרגילים. לאיזה תרגיל יש התוצאה <b>${big ? 'הגדולה' : 'הקטנה'} ביותר</b>?`, options: r.shuffle(items).map(x => ({ html: ltr(x[0]), ok: x[1] === target })),
+        hints: [ORDER_RULES, LEFT_RIGHT, 'כתבי ליד כל תרגיל את התוצאה שלו, ואז השווי.'], solution: items.map(x => eq(`${x[0]} = ${x[1]}`)).join(' · ') + `. התוצאה ${big ? 'הגדולה' : 'הקטנה'} ביותר היא ${target}.` };
+  }},
+  /* ---- כפל וחילוק ---- */
+  { id:'bm1', topic:'numbers', level:2, type:'num', notebook:true, make(r){
+      const d = r.int(12, 38), q = r.pick([r.int(21, 48), r.int(104, 240)]);
+      return { text: `פתרי בחילוק ארוך:${X(`${fmt(d * q)} : ${d} =`)}`, answer: q, hints: [`התחילי מהספרות השמאליות: כמה פעמים ${d} נכנס ב-${String(d * q).slice(0, String(d * q).slice(0, 2) >= d ? 2 : 3)}?`, 'אחרי כל שלב: כופלים, מחסרים, ומורידים את הספרה הבאה.', `בדקי בתרגיל כפל: המנה כפול ${d} צריכה לתת ${fmt(d * q)}.`], solution: `${fmt(d * q)} : ${d} = ${q}. בדיקה: ${q} × ${d} = ${fmt(d * q)}.` };
+  }},
+  { id:'bm2', topic:'numbers', level:3, type:'num', notebook:true, make(r){
+      const d = r.int(13, 42), q = r.pick([r.int(15, 48), r.int(102, 230)]), rem = r.int(1, d - 1), n = d * q + rem; const askRem = r.pick([true, false]);
+      return { text: `פתרי בחילוק ארוך:${X(`${fmt(n)} : ${d} =`)}<br>${askRem ? 'מהי <b>השארית</b>?' : 'מהי <b>המנה</b> (בלי השארית)?'}`, answer: askRem ? rem : q, hints: ['בחילוק ארוך: מחלקים, כופלים, מחסרים, ומורידים את הספרה הבאה.', `השארית היא מה שנשאר בסוף, והיא תמיד קטנה מ-${d}.`, `תרגיל בדיקה: המנה כפול ${d}, ועוד השארית, צריך לתת ${fmt(n)}.`], solution: `${fmt(n)} : ${d} = ${q} (שארית ${rem}). בדיקה: ${q} × ${d} + ${rem} = ${fmt(n)}.` };
+  }},
+  { id:'bm3', topic:'numbers', level:2, type:'mc', make(r){
+      const D = r.pick([20, 30, 40]), d = D + r.pick([-1, 1, 2, -2]), Q = r.pick([2000, 3000, 4000]), n = D * Q + r.int(-900, 900) + r.int(1, 9); const other = Q === 2000 ? 3000 : Q === 3000 ? 2000 : 2000;
+      return { text: `איזה מספר מתאים ביותר לאומדן התוצאה?${X(`${fmt(n)} : ${d} ≈`)}`, options: [Q, Q / 10, other, other / 10].sort((a, b) => a - b).map(v => ({ html: ltr(fmt(v)), ok: v === Q })),
+        hints: ['באומדן מעגלים את המספרים למספרים נוחים.', `${d} קרוב ל-${D}, ו-${fmt(n)} קרוב ל-${fmt(D * Q)}.`, `חשבי ${eq(`${fmt(D * Q)} : ${D}`)}. שימי לב למספר האפסים.`], solution: eq(`${fmt(n)} : ${d} ≈ ${fmt(D * Q)} : ${D} = ${fmt(Q)}`) };
+  }},
+  { id:'bm4', topic:'numbers', level:2, type:'mc', make(r){
+      const k = r.int(0, 3); let L, R, lv, rv, why;
+      if (k === 0) { const a = r.pick([3600, 4800, 2400]), d = r.pick([6, 4, 8]); L = `${fmt(a)} : ${d}`; R = `${fmt(a)} : ${d * 10}`; lv = a / d; rv = a / d / 10; why = 'מחלקים את אותו מספר. כשמחלקים במספר קטן יותר, כל חלק גדול יותר.'; }
+      else if (k === 1) { const d = r.pick([3, 4, 6]), a = d * r.int(210, 290), b = a - d * 100; L = `${a} : ${d}`; R = `${b} : ${d}`; lv = a / d; rv = b / d; why = `מחלקים באותו מספר. ${a} גדול מ-${b}, ולכן גם המנה גדולה יותר.`; }
+      else if (k === 2) { const a = r.pick([1600, 1200, 2400]), d = r.pick([4, 2]); L = `${fmt(a)} : ${d}`; R = `${fmt(a * 2)} : ${d * 2}`; lv = rv = a / d; why = 'גם המחולק וגם המחלק גדלו פי 2, ולכן המנה לא משתנה.'; }
+      else { const a = r.pick([4800, 3200, 6400]), d = r.pick([4, 2]); L = `${fmt(a)} : ${d}`; R = `${fmt(a / 2)} : ${d * 2}`; lv = a / d; rv = a / 2 / (d * 2); why = 'בצד ימין המחולק קטן פי 2 וגם מחלקים במספר גדול פי 2, ולכן המנה שם קטנה יותר.'; }
+      return { text: cmpText(L, R), options: SIGN_OPTS(signOf(lv, rv)), hints: ['בדקי מה דומה ומה שונה בין שני התרגילים.', 'כשמחלקים את אותו מספר ליותר חלקים, כל חלק קטן יותר.', 'אם גם המחולק וגם המחלק גדלים באותו יחס, המנה לא משתנה.'], solution: why };
+  }},
+  { id:'bm5', topic:'numbers', level:2, type:'num', make(r){
+      const d = r.pick([40, 30, 60, 80]), q = r.pick([800, 600, 900, 700]), a = d * q; const [n2, d2, why] = r.pick([[a / 10, d, 'המחולק קטן פי 10, ולכן גם המנה קטנה פי 10'], [a, d * 10, 'המחלק גדל פי 10, ולכן המנה קטנה פי 10'], [a / 2, d / 2, 'גם המחולק וגם המחלק קטנו פי 2, ולכן המנה לא משתנה'], [a / 10, d * 10, 'המחולק קטן פי 10 והמחלק גדל פי 10, ולכן המנה קטנה פי 100']]);
+      return { text: `ידוע ש:${X(`${fmt(a)} : ${d} = ${fmt(q)}`)}<br>היעזרי בזה, וכתבי את התוצאה של:${X(`${fmt(n2)} : ${fmt(d2)} =`)}`, answer: n2 / d2, hints: ['לא צריך לחשב מחדש. בדקי מה השתנה בתרגיל החדש.', 'מה קרה למחולק (המספר הראשון)? מה קרה למחלק (המספר השני)?', 'כשהמחולק קטן המנה קטנה. כשהמחלק גדל המנה קטנה.'], solution: `${why}. ${eq(`${fmt(n2)} : ${fmt(d2)} = ${fmt(n2 / d2)}`)}.` };
+  }},
+  { id:'bm6', topic:'numbers', level:1, type:'num', make(r){
+      const a = r.pick([30, 40, 50, 60, 20]), b = r.pick([120, 180, 190, 240, 90, 200]); const k = r.int(0, 3); let ex, ans, how;
+      if (k === 0) { ex = `${a} × ___ = ${fmt(a * b)}`; ans = b; how = `${fmt(a * b)} : ${a} = ${b}`; }
+      else if (k === 1) { ex = `___ × ${a} = ${fmt(a * b)}`; ans = b; how = `${fmt(a * b)} : ${a} = ${b}`; }
+      else if (k === 2) { ex = `___ : ${a} = ${b}`; ans = a * b; how = `${b} × ${a} = ${fmt(a * b)}`; }
+      else { ex = `${fmt(a * b)} : ___ = ${b}`; ans = a; how = `${fmt(a * b)} : ${b} = ${a}`; }
+      return { text: `מצאי את המספר החסר:${X(ex)}`, answer: ans, hints: ['כפל וחילוק הן פעולות הפוכות.', k < 2 ? 'כדי למצוא גורם חסר, מחלקים את המכפלה בגורם הידוע.' : k === 2 ? 'כדי למצוא את המספר שחילקו, כופלים את התוצאה במחלק.' : 'כדי למצוא במה חילקו, מחלקים את המספר הגדול בתוצאה.', 'אפשר להוריד אפסים, לחשב עם מספרים קטנים, ואז להחזיר את האפסים.'], solution: how };
+  }},
+  { id:'bm7', topic:'numbers', level:2, type:'num', make(r){
+      if (r.pick([true, false])) { const a = r.pick([40, 60, 80, 20]), b = r.pick([30, 50, 70]), p = a * b; const [say, ans, why] = r.pick([['נגדיל כל גורם פי שניים', p * 4, 'כל גורם גדל פי 2, ולכן המכפלה גדלה פי 4'], ['נקטין גורם אחד פי שניים, ואת הגורם האחר לא נשנה', p / 2, 'גורם אחד קטן פי 2, ולכן המכפלה קטנה פי 2'], ['נגדיל גורם אחד פי שניים, ונקטין את הגורם האחר פי שניים', p, 'ההגדלה וההקטנה מבטלות זו את זו, והמכפלה לא משתנה'], ['נקטין גורם אחד פי עשרה, ונגדיל את הגורם האחר פי עשרה', p, 'ההגדלה וההקטנה מבטלות זו את זו, והמכפלה לא משתנה'], ['נגדיל גורם אחד פי עשרה, ואת הגורם האחר לא נשנה', p * 10, 'גורם אחד גדל פי 10, ולכן המכפלה גדלה פי 10']]);
+        return { text: `ידוע ש:${X(`${a} × ${b} = ${fmt(p)}`)}<br>${say}. מה תהיה המכפלה?`, answer: ans, hints: ['לא צריך לחשב מחדש. חשבי מה קורה למכפלה כשמשנים את הגורמים.', 'כשגורם גדל פי 2, גם המכפלה גדלה פי 2.', 'אפשר לבדוק: כתבי את התרגיל החדש ופתרי אותו.'], solution: `${why}. התשובה: ${ltr(fmt(ans))}.` }; }
+      const d = r.pick([90, 80, 60]), q = r.pick([80, 60, 40]), a = d * q; const [say, ans, why] = r.pick([['נגדיל את המחלק פי עשרה', q / 10, 'מחלקים במספר גדול פי 10, ולכן המנה קטנה פי 10'], ['נגדיל את המחולק פי עשרה', q * 10, 'המחולק גדל פי 10, ולכן המנה גדלה פי 10'], ['נקטין את המחלק פי עשרה, ונגדיל את המחולק פי עשרה', q * 100, 'המחולק גדל פי 10 והמחלק קטן פי 10, ולכן המנה גדלה פי 100'], ['נקטין את המחלק ואת המחולק פי עשרה', q, 'שניהם קטנו באותו יחס, ולכן המנה לא משתנה'], ['נגדיל את המחלק ואת המחולק פי עשרה', q, 'שניהם גדלו באותו יחס, ולכן המנה לא משתנה']]);
+      return { text: `ידוע ש:${X(`${fmt(a)} : ${d} = ${q}`)}<br>${say}. מה תהיה המנה?`, answer: ans, hints: [`המחולק הוא ${fmt(a)} (המספר שמחלקים אותו). המחלק הוא ${d} (המספר שמחלקים בו).`, 'כשהמחולק גדל המנה גדלה. כשהמחלק גדל המנה קטנה.', 'אפשר לבדוק: כתבי את התרגיל החדש ופתרי אותו.'], solution: `${why}. התשובה: ${ltr(fmt(ans))}.` };
+  }},
+  { id:'bm8', topic:'numbers', level:3, type:'num', make(r){
+      const k = r.int(0, 5); let ex, ans, why;
+      if (k === 0) { const a = r.pick([24, 16, 18]), b = r.pick([6, 8, 4]); ex = `${a} × ___ = ${a * 2} × ${b}`; ans = b * 2; why = `${a * 2} גדול פי 2 מ-${a}, ולכן הגורם החסר צריך להיות גדול פי 2 מ-${b}.`; }
+      else if (k === 1) { const a = r.pick([22, 14, 16]), b = r.pick([12, 15, 9]); ex = `${a} × ${b} = ${a * 3} × ___`; ans = b / 3; why = `${a * 3} גדול פי 3 מ-${a}, ולכן הגורם האחר צריך להיות קטן פי 3: ${b} : 3 = ${b / 3}.`; }
+      else if (k === 2) { const a = r.pick([17, 13, 19]), b = r.int(4, 8); ex = `${a * 10} × ${b} = ___ × ${a}`; ans = b * 10; why = `${a} קטן פי 10 מ-${a * 10}, ולכן הגורם האחר צריך להיות גדול פי 10.`; }
+      else if (k === 3) { const [a, d] = r.pick([[80, 5], [90, 6], [70, 5]]); ex = `${a} : ${d} = ${a * 10} : ___`; ans = d * 10; why = 'המחולק גדל פי 10. כדי שהמנה לא תשתנה, גם המחלק צריך לגדול פי 10.'; }
+      else if (k === 4) { const [a, d] = r.pick([[68, 4], [96, 8], [84, 6]]); ex = `${a} : ${d} = ___ : ${d / 2}`; ans = a / 2; why = 'המחלק קטן פי 2. כדי שהמנה לא תשתנה, גם המחולק צריך לקטון פי 2.'; }
+      else { const [a, d] = r.pick([[57, 3], [72, 4], [65, 5]]); ex = `${a} : ___ = ${a * 10} : ${d * 10}`; ans = d; why = 'המחולק קטן פי 10, ולכן גם המחלק קטן פי 10.'; }
+      return { text: `בלי לחשב את התוצאות, מצאי את המספר החסר:${X(ex)}`, answer: ans, hints: ['שני הצדדים צריכים לתת אותה תוצאה.', 'השווי את המספרים שבשני הצדדים: פי כמה אחד גדול מהשני?', 'בכפל: אם גורם אחד גדל, האחר צריך לקטון באותו יחס. בחילוק: המחולק והמחלק משתנים באותו כיוון.'], solution: `${why} התשובה: ${ans}.` };
+  }},
+  { id:'bm9', topic:'numbers', level:2, type:'mc', make(r){
+      const k = r.int(0, 3); let items, why;
+      if (k === 0) { const f = r.int(42, 68), a = r.int(301, 320), b = a + r.int(5, 12), c = b + r.int(40, 70); items = [[`${c} × ${f}`, c * f], [`${f} × ${a}`, a * f], [`${f} × ${b}`, b * f]]; why = `בכל התרגילים כופלים ב-${f}. התוצאה הגדולה ביותר היא במקום שבו הגורם השני הכי גדול.`; }
+      else if (k === 1) { const d = r.pick([82, 64, 73]), q = r.int(61, 70); items = [[`${fmt(d * q)} : ${d}`, q], [`${fmt(d * (q + 12))} : ${d}`, q + 12], [`${fmt(d * (q + 26))} : ${d}`, q + 26]]; why = `בכל התרגילים מחלקים ב-${d}. התוצאה הגדולה ביותר היא במקום שבו המחולק הכי גדול.`; }
+      else if (k === 2) { const a = r.pick([1200, 1500, 3000]); items = [[`${fmt(a)} : 50`, a / 50], [`${fmt(a)} : 25`, a / 25], [`${fmt(a)} : 75`, a / 75]]; why = `בכל התרגילים מחלקים את ${fmt(a)}. התוצאה הגדולה ביותר היא במקום שבו מחלקים במספר הכי קטן.`; }
+      else { const a = r.pick([1250, 1500, 2000]); items = [[`${fmt(a)} : 50`, a / 50], [`${fmt(a * 2)} : 50`, a / 25], [`${fmt(a * 2)} : 25`, a * 2 / 25]]; why = 'המחולק הכי גדול והמחלק הכי קטן נותנים את התוצאה הגדולה ביותר.'; }
+      const top = Math.max(...items.map(x => x[1]));
+      return { text: 'בלי לחשב במדויק, לאיזה תרגיל יש התוצאה <b>הגדולה ביותר</b>?', options: r.shuffle(items).map(x => ({ html: ltr(x[0]), ok: x[1] === top })), hints: ['חפשי מה משותף לשלושת התרגילים, ומה שונה.', 'בכפל: גורם גדול יותר נותן מכפלה גדולה יותר.', 'בחילוק: מחולק גדול יותר נותן מנה גדולה יותר, ומחלק גדול יותר נותן מנה קטנה יותר.'], solution: why };
+  }},
+  { id:'bm10', topic:'numbers', level:3, type:'num', make(r){
+      const k = r.int(0, 3); const f = r.pick([40, 50, 20, 30]), n = r.pick([200, 100, 300]); let ex, ask, ans, why;
+      if (k === 0) { ex = `___ × ${f} &gt; ${fmt(f * n)}`; ask = 'המספר השלם <b>הקטן ביותר</b>'; ans = n + 1; why = `${n} × ${f} = ${fmt(f * n)} בדיוק. כדי שהמכפלה תהיה גדולה יותר, צריך מספר גדול מ-${n}. הקטן ביותר הוא ${n + 1}.`; }
+      else if (k === 1) { ex = `___ × ${f} &lt; ${fmt(f * n)}`; ask = 'המספר השלם <b>הגדול ביותר</b>'; ans = n - 1; why = `${n} × ${f} = ${fmt(f * n)} בדיוק. כדי שהמכפלה תהיה קטנה יותר, צריך מספר קטן מ-${n}. הגדול ביותר הוא ${n - 1}.`; }
+      else if (k === 2) { const d = r.pick([4, 5, 8]), q = r.pick([2000, 3000]); ex = `${fmt(d * q)} : ___ &gt; ${fmt(q)}`; ask = 'המספר השלם <b>הגדול ביותר</b>'; ans = d - 1; why = `${fmt(d * q)} : ${d} = ${fmt(q)} בדיוק. כדי שהמנה תהיה גדולה יותר, צריך לחלק במספר קטן מ-${d}. הגדול ביותר הוא ${d - 1}.`; }
+      else { const d = r.pick([4, 5, 8]), q = r.pick([2000, 3000]); ex = `${fmt(d * q)} : ___ &lt; ${fmt(q)}`; ask = 'המספר השלם <b>הקטן ביותר</b>'; ans = d + 1; why = `${fmt(d * q)} : ${d} = ${fmt(q)} בדיוק. כדי שהמנה תהיה קטנה יותר, צריך לחלק במספר גדול מ-${d}. הקטן ביותר הוא ${d + 1}.`; }
+      return { text: `מהו ${ask} שמתאים לתרגיל?${X(ex)}`, answer: ans, hints: ['קודם מצאי איזה מספר נותן בדיוק שוויון (=).', 'עכשיו חשבי: כדי שהתוצאה תהיה גדולה יותר או קטנה יותר, המספר צריך לגדול או לקטון?', 'מחפשים מספר שלם שצמוד למספר שמצאת: אחד יותר או אחד פחות.'], solution: why };
+  }},
+  { id:'bm11', topic:'numbers', level:2, type:'num', make(r){
+      if (r.pick([true, false])) { const s = r.int(3, 9), a = r.pick([5, 2, 4]), b = r.pick([20, 10, 50]); return { text: `התחילו במספר ${s}. כפלו אותו ב-${a}, ואת התוצאה כפלו ב-${b}.<br>בלי לחשב את התוצאות, באיזה מספר <b>אחד</b> צריך לחלק כדי לחזור ל-${s}?`, answer: a * b, hints: ['חילוק הוא הפעולה ההפוכה לכפל.', `כפלו פעמיים: ב-${a} ואז ב-${b}. פי כמה גדל המספר בסך הכול?`, `חשבי ${eq(`${a} × ${b}`)}.`], solution: `כפל ב-${a} ואז ב-${b} הוא כמו כפל ב-${a * b}. כדי לחזור צריך לחלק ב-${a * b}.` }; }
+      const a = r.pick([2, 4, 5]), b = r.pick([100, 10]), s = a * b * r.int(2, 8); return { text: `התחילו במספר ${fmt(s)}. חילקו אותו ב-${a}, ואת התוצאה חילקו ב-${b}.<br>בלי לחשב את התוצאות, באיזה מספר <b>אחד</b> צריך לכפול כדי לחזור ל-${fmt(s)}?`, answer: a * b, hints: ['כפל הוא הפעולה ההפוכה לחילוק.', `חילקו פעמיים: ב-${a} ואז ב-${b}. פי כמה קטן המספר בסך הכול?`, `חשבי ${eq(`${a} × ${b}`)}.`], solution: `חילוק ב-${a} ואז ב-${b} הוא כמו חילוק ב-${a * b}. כדי לחזור צריך לכפול ב-${a * b}.` };
+  }},
+  { id:'bm12', topic:'numbers', level:3, type:'num', make(r){
+      const b1 = r.pick([30, 20, 40]), b2 = r.pick([2, 4, 5]), b3 = r.pick([5, 10, 2]), b4 = r.pick([70, 50, 60]); const m1 = b1 * b2, m2 = b2 * b3, m3 = b3 * b4, t1 = m1 * m2, t2 = m2 * m3; const ask = r.pick(['m3', 'b3', 'b2', 'm1']);
+      const show = { b1, b4, m2, t2 }; const cell = n => n === ask ? '?' : (n in show ? show[n] : null); const ans = { m3, b3, b2, m1 }[ask];
+      const sol = { m3: `${fmt(t2)} : ${m2} = ${fmt(m3)}`, b3: `קודם הלבנה שמעליה: ${fmt(t2)} : ${m2} = ${fmt(m3)}. אחר כך: ${fmt(m3)} : ${b4} = ${b3}`, b2: `${fmt(t2)} : ${m2} = ${fmt(m3)}, ואז ${fmt(m3)} : ${b4} = ${b3}, ואז ${m2} : ${b3} = ${b2}`, m1: `${fmt(t2)} : ${m2} = ${fmt(m3)}, ואז ${fmt(m3)} : ${b4} = ${b3}, ואז ${m2} : ${b3} = ${b2}, ולבסוף ${b1} × ${b2} = ${m1}` }[ask];
+      return { text: 'בתבנית שלפניך כל מספר הוא <b>מכפלה</b> של שני המספרים הסמוכים שמתחתיו.<br>איזה מספר צריך להיות בלבנה שמסומנת ב-<b>?</b>', svg: bricksSvg([[cell('t1'), cell('t2')], [cell('m1'), cell('m2'), cell('m3')], [cell('b1'), cell('b2'), cell('b3'), cell('b4')]]), answer: ans,
+        hints: [`התחילי מהלבנה ${fmt(t2)}: היא המכפלה של ${m2} ושל הלבנה שלידה.`, 'כדי למצוא גורם חסר, מחלקים את המכפלה בגורם הידוע.', 'מלאי לבנה אחרי לבנה, עד שתגיעי ללבנה המסומנת.'], solution: sol + '.' };
+  }},
+  /* ---- בעיות מילוליות ---- */
+  { id:'bw1', topic:'numbers', level:2, type:'num', make(r){
+      const c3 = r.int(28, 39), up = r.int(2, 5), down = r.int(1, 4), c2 = c3 + up, c1 = c2 - down; const total = r.pick([true, false]);
+      return { text: `בבית הספר רכשו כיסאות לשלוש כיתות ה'. לכיתה ה'1 הוכנסו ${down === 1 ? 'כיסא אחד' : down + ' כיסאות'} פחות מאשר לכיתה ה'2. לכיתה ה'2 הוכנסו ${up} כיסאות יותר מאשר לכיתה ה'3. לכיתה ה'3 הוכנסו ${c3} כיסאות.<br>${total ? "כמה כיסאות נרכשו <b>בסך הכול</b> לכיתות ה'?" : "כמה כיסאות הוכנסו לכיתה <b>ה'1</b>?"}`, answer: total ? c1 + c2 + c3 : c1,
+        hints: ["התחילי מהסוף: המספר היחיד שנתון הוא של כיתה ה'3.", `לכיתה ה'2 הוכנסו ${up} יותר מאשר לה'3: ${eq(`${c3} + ${up}`)}.`, `לכיתה ה'1 הוכנסו ${down} פחות מאשר לה'2.`], solution: `ה'2: ${eq(`${c3} + ${up} = ${c2}`)}. ה'1: ${eq(`${c2} − ${down} = ${c1}`)}.${total ? ` בסך הכול: ${eq(`${c1} + ${c2} + ${c3} = ${c1 + c2 + c3}`)}.` : ''}` };
+  }},
+  { id:'bw2', topic:'numbers', level:3, type:'num', notebook:true, make(r){
+      const en = r.int(3105, 3690), a = r.int(1120, 1690), b = r.int(410, 890), he = en + a, fr = en - b, T = Math.ceil((he + fr + en + 600) / 1000) * 1000 + r.pick([0, 1000]), ru = T - he - fr - en; const ask = r.int(0, 2);
+      return { text: `בספרייה המרכזית ${fmt(T)} ספרים בעברית, באנגלית, בצרפתית וברוסית. מספר הספרים בעברית גדול ב-${fmt(a)} ממספר הספרים באנגלית. מספר הספרים בצרפתית קטן ב-${b} ממספר הספרים באנגלית. יתר הספרים הם ברוסית. בשפה האנגלית יש ${fmt(en)} ספרים.<br>כמה ספרים בשפה <b>${['העברית', 'הצרפתית', 'הרוסית'][ask]}</b> יש בספרייה?`, answer: [he, fr, ru][ask],
+        hints: ['התחילי מהנתון הידוע: מספר הספרים באנגלית.', '"גדול ב-" פירושו חיבור. "קטן ב-" פירושו חיסור.', 'כדי למצוא את הספרים ברוסית, מחסרים מסך כל הספרים את שלוש השפות האחרות.'], solution: `עברית: ${eq(`${fmt(en)} + ${fmt(a)} = ${fmt(he)}`)}. צרפתית: ${eq(`${fmt(en)} − ${b} = ${fmt(fr)}`)}.${ask === 2 ? ` רוסית: ${eq(`${fmt(T)} − ${fmt(he)} − ${fmt(fr)} − ${fmt(en)} = ${fmt(ru)}`)}.` : ''}` };
+  }},
+  { id:'bw3', topic:'numbers', level:3, type:'mc', notebook:true, make(r){
+      const p = r.int(14, 19), a = r.int(31, 38), b = r.int(28, 35), c = r.int(26, 33), n = a + b + c, cost = n * p; const budget = r.pick([1500, 1800, 2000].filter(x => Math.abs(x - cost) >= 40)); const enough = budget >= cost, diff = Math.abs(budget - cost);
+      const opts = [[true, diff], [false, diff], [true, diff + p], [false, diff + 100]];
+      return { text: `תלמידי כיתות ה' עומדים לצאת להצגה. מחיר כרטיס לתלמיד הוא ${p} ש"ח. מכיתה ה'1 יוצאים ${a} תלמידים, מכיתה ה'2 יוצאים ${b} תלמידים, ומכיתה ה'3 יוצאים ${c} תלמידים. בקופת ועד השכבה יש ${fmt(budget)} ש"ח.<br>האם הכסף בקופה יספיק לתשלום תמורת הכרטיסים?`, options: r.shuffle(opts).map(([e, d]) => ({ html: e ? `כן, וייוותרו בקופה ${fmt(d)} ש"ח` : `לא, חסרים ${fmt(d)} ש"ח`, ok: e === enough && d === diff })),
+        hints: ['קודם חשבי כמה תלמידים יוצאים להצגה בסך הכול.', `כפלי את מספר התלמידים ב-${p} כדי לדעת כמה עולים כל הכרטיסים.`, `השווי את המחיר ל-${fmt(budget)}, וחשבי את ההפרש.`], solution: `${eq(`${a} + ${b} + ${c} = ${n}`)} תלמידים. ${eq(`${n} × ${p} = ${fmt(cost)}`)} ש"ח. ${enough ? `הכסף מספיק, וייוותרו ${eq(`${fmt(budget)} − ${fmt(cost)} = ${fmt(diff)}`)} ש"ח.` : `הכסף לא מספיק, וחסרים ${eq(`${fmt(cost)} − ${fmt(budget)} = ${fmt(diff)}`)} ש"ח.`}` };
+  }},
+  { id:'bw4', topic:'numbers', level:2, type:'num', notebook:true, make(r){
+      const per = r.pick([60, 70, 80, 90]), n1 = r.int(12, 16), n2 = n1 + r.pick([-1, 1, -2]);
+      return { text: `במחלקת הספורט של העירייה הזמינו ${n1} קופסאות של כדורי פינג-פונג. בקופסאות היו בסך הכול ${fmt(per * n1)} כדורים, ובכל קופסה מספר שווה של כדורים. כעבור מספר חודשים הזמינו עוד ${n2} קופסאות זהות.<br>כמה כדורים הזמינו בהזמנה השנייה?`, answer: per * n2,
+        hints: ['קודם מצאי כמה כדורים יש בקופסה אחת.', `${eq(`${fmt(per * n1)} : ${n1}`)} נותן את מספר הכדורים בקופסה.`, `דרך נוספת: בהזמנה השנייה יש ${Math.abs(n1 - n2)} ${n2 < n1 ? 'פחות' : 'יותר'} קופסאות מאשר בראשונה.`], solution: `בקופסה אחת: ${eq(`${fmt(per * n1)} : ${n1} = ${per}`)} כדורים. בהזמנה השנייה: ${eq(`${per} × ${n2} = ${fmt(per * n2)}`)} כדורים.` };
+  }},
+  { id:'bw5', topic:'numbers', level:3, type:'num', notebook:true, make(r){
+      const n = r.int(28, 36), pay = r.pick([115, 120, 125, 130]), ice = r.int(4, 8), cost = n * pay - n * ice;
+      return { text: `כיתה ה'1, שבה ${n} תלמידים, יצאה לטיול בנגב. עלות הטיול הייתה ${fmt(cost)} ש"ח, וכל תלמיד שילם ${pay} ש"ח. בכל הכסף שנותר קנו ארטיקים לכל התלמידים.<br>מהו המחיר של ארטיק אחד, בשקלים?`, answer: ice,
+        hints: ['קודם חשבי כמה כסף שילמו כל התלמידים יחד.', 'אחר כך חשבי כמה כסף נותר אחרי התשלום על הטיול.', `את הכסף שנותר מחלקים ב-${n}, כי קנו ארטיק לכל תלמיד.`], solution: `שילמו יחד: ${eq(`${n} × ${pay} = ${fmt(n * pay)}`)} ש"ח. נותר: ${eq(`${fmt(n * pay)} − ${fmt(cost)} = ${n * ice}`)} ש"ח. מחיר ארטיק: ${eq(`${n * ice} : ${n} = ${ice}`)} ש"ח.` };
+  }},
+  { id:'bw6', topic:'numbers', level:3, type:'num', notebook:true, make(r){
+      const u = r.pick([12, 15, 18]), w = r.pick([20, 25, 30]), l = u * r.int(8, 12), per = 2 * (w + l);
+      return { text: `בונים בתים על מגרש מלבני שהיקפו ${per} מטרים, ואורך צלע אחת שלו ${w} מטרים. לקראת בניית הבתים חילקו את המגרש ל-${u} יחידות שטח שוות.<br>מהו השטח של כל יחידה, במטרים רבועים?`, answer: w * l / u,
+        hints: ['במלבן יש שני זוגות של צלעות שוות. חצי מההיקף הוא אורך ועוד רוחב.', `חצי מההיקף הוא ${per / 2} מטרים. מכאן אפשר למצוא את הצלע השנייה.`, `שטח מלבן הוא אורך כפול רוחב. את השטח מחלקים ב-${u}.`], solution: `חצי היקף: ${eq(`${per} : 2 = ${per / 2}`)}. הצלע השנייה: ${eq(`${per / 2} − ${w} = ${l}`)} מטרים. השטח: ${eq(`${l} × ${w} = ${fmt(l * w)}`)} מ"ר. כל יחידה: ${eq(`${fmt(l * w)} : ${u} = ${w * l / u}`)} מ"ר.` };
+  }},
+  { id:'bw7', topic:'numbers', level:2, type:'num', notebook:true, make(r){
+      const kind = r.pick(['שוקולד', 'שמרים', 'חמאה']), trays = r.int(5, 8), per = r.pick([32, 28, 36, 24]), total = trays * per, bags = r.pick([7, 9, 11].filter(b => total % b !== 0)); const q = Math.floor(total / bags), rem = total % bags; const askRem = r.pick([true, false]);
+      return { text: `במאפייה אפו עוגיות ${kind} ב-${trays} תבניות. בכל תבנית ${per} עוגיות. האופים ארזו את העוגיות ב-${bags} שקיות, ובכל שקית מספר שווה של עוגיות, הגדול ביותר שאפשר.<br>${askRem ? 'כמה עוגיות <b>לא הוכנסו</b> לשקית?' : 'כמה עוגיות ארזו <b>בכל שקית</b>?'}`, answer: askRem ? rem : q,
+        hints: ['קודם חשבי כמה עוגיות אפו בסך הכול.', `חלקי את מספר העוגיות ב-${bags}. המנה היא מספר העוגיות בשקית.`, 'השארית של החילוק היא העוגיות שלא נארזו.'], solution: `אפו ${eq(`${trays} × ${per} = ${total}`)} עוגיות. ${eq(`${total} : ${bags} = ${q}`)} ושארית ${rem}. בכל שקית ${q} עוגיות, ו-${rem} עוגיות לא נארזו.` };
+  }},
+  { id:'bw8', topic:'numbers', level:2, type:'mc', make(r){
+      const trays = r.int(5, 8), per = r.pick([32, 28, 36]), b1 = r.pick([9, 8]), b2 = b1 - r.pick([1, 2]);
+      return { text: `במאפייה אפו ${trays * per} עוגיות שוקולד ועוד ${trays * per} עוגיות שמרים. את עוגיות השוקולד ארזו ב-${b1} שקיות, ואת עוגיות השמרים ב-${b2} שקיות. בכל שקית מאותו סוג יש מספר שווה של עוגיות.<br>בלי לחשב במדויק, באיזו שקית יש יותר עוגיות?`, options: r.shuffle([{ html: 'בשקית של עוגיות שמרים', ok: true }, { html: 'בשקית של עוגיות שוקולד', ok: false }]).concat([{ html: 'בשתיהן אותו מספר', ok: false }, { html: 'אי אפשר לדעת בלי לחשב', ok: false }]),
+        hints: ['מספר העוגיות משני הסוגים שווה.', 'מה שונה? מספר השקיות.', 'כשמחלקים אותה כמות לפחות שקיות, בכל שקית יש יותר.'], solution: `אותה כמות של עוגיות מחולקת לפחות שקיות (${b2} במקום ${b1}), ולכן בכל שקית של עוגיות שמרים יש יותר עוגיות.` };
+  }},
+  { id:'bw9', topic:'numbers', level:2, type:'num', notebook:true, make(r){
+      const [who1, who2, thing, things] = r.pick([['הוריו של אלון', 'סבא וסבתא של אלון', 'כיסא', 'כיסאות'], ['הוריה של נעמה', 'הדודים של נעמה', 'מדף', 'מדפים'], ['הוריה של מאיה', 'השכנים של מאיה', 'שרפרף', 'שרפרפים']]); const n1 = r.pick([6, 8, 5]), n2 = r.pick([3, 4, 7].filter(x => x !== n1)), price = r.int(121, 268);
+      return { text: `${who1} קנו ${n1} ${things}. מחיר ${n1} ה${things} היה ${fmt(price * n1)} ש"ח. ${who2} קנו ${n2} ${things}, שמחיר כל אחד מהם זהה למחיר של כל ${thing} שקנו ${who1}.<br>כמה שילמו ${who2} תמורת ה${things}?`, answer: price * n2,
+        hints: [`קודם מצאי את המחיר של ${thing} אחד.`, `${eq(`${fmt(price * n1)} : ${n1}`)} נותן את המחיר של ${thing} אחד.`, `כפלי את המחיר ב-${n2}.`], solution: `מחיר ${thing} אחד: ${eq(`${fmt(price * n1)} : ${n1} = ${price}`)} ש"ח. ${eq(`${price} × ${n2} = ${fmt(price * n2)}`)} ש"ח.` };
+  }},
+  { id:'bw10', topic:'numbers', level:2, type:'num', make(r){
+      const a = r.int(11, 14), b = a + r.int(2, 4), per = r.pick([65, 45, 75, 35]);
+      return { text: `מזכירת בית הספר הזמינה ${a} חבילות של כרטיסים צבעוניים ו-${b} חבילות של כרטיסים לבנים. בכל חבילה ${per} כרטיסים.<br>בכמה גדול מספר הכרטיסים הלבנים שהוזמנו ממספר הכרטיסים הצבעוניים?`, answer: (b - a) * per,
+        hints: ['אפשר לחשב כמה כרטיסים יש מכל צבע, ואז לחסר.', `יש דרך קצרה: בכמה חבילות יש יותר מהלבנים? ${eq(`${b} − ${a}`)}.`, `כפלי את מספר החבילות העודפות ב-${per}.`], solution: `דרך קצרה: ${eq(`(${b} − ${a}) × ${per} = ${b - a} × ${per} = ${(b - a) * per}`)}. דרך ארוכה: ${eq(`${b} × ${per} − ${a} × ${per} = ${b * per} − ${a * per} = ${(b - a) * per}`)}.` };
+  }},
+  { id:'bw11', topic:'numbers', level:3, type:'mc', make(r){
+      const a = r.int(11, 14), b = a + r.int(2, 4), per = r.pick([65, 45, 75]); const A = `${b} × ${per} − ${a} × ${per}`, N = `(${b} − ${a}) × ${per}`, bad1 = `${b} − ${a} × ${per}`, bad2 = `(${b} + ${a}) × ${per}`, bad3 = `${b} × ${per} − ${a}`;
+      return { text: `המזכירה הזמינה ${a} חבילות של כרטיסים צבעוניים ו-${b} חבילות של כרטיסים לבנים. בכל חבילה ${per} כרטיסים. רוצים לדעת בכמה גדול מספר הכרטיסים הלבנים ממספר הצבעוניים.<br>אלון כתב: ${ltr(A)}<br>נעמה כתבה: ${ltr(N)}<br>יואב כתב: ${ltr(bad1)}<br>מי פתר נכון?`, options: r.shuffle([{ html: 'אלון ונעמה', ok: true }, { html: 'רק אלון', ok: false }, { html: 'רק נעמה', ok: false }, { html: 'שלושתם', ok: false }]),
+        hints: ['בדקי בכל תרגיל מה מייצג כל מספר: חבילות או כרטיסים.', 'אלון מחשב כמה כרטיסים יש מכל צבע ואז מחסר. נעמה מחסרת קודם את החבילות.', 'בתרגיל של יואב אין סוגריים. איזו פעולה נעשית בו ראשונה?'], solution: `אלון ונעמה צודקים: ${eq(`${A} = ${(b - a) * per}`)}, וגם ${eq(`${N} = ${(b - a) * per}`)}. אצל יואב הכפל נעשה לפני החיסור, ולכן התרגיל שלו לא מתאים.` };
+  }},
+  { id:'bw12', topic:'numbers', level:2, type:'num', make(r){
+      const k = r.int(0, 6); const d = r.pick([4, 6, 8, 10, 12, 14]), small = r.int(21, 46), big = small + d, sum = small + big; const bigQ = r.pick([true, false]); let text, unit;
+      if (k === 0) { text = `יואב קנה מחשבון וספר קריאה ושילם תמורתם ${sum} ש"ח. מחיר הספר היה גבוה ממחיר המחשבון ב-${d} ש"ח.<br>מהו מחיר ${bigQ ? '<b>הספר</b>' : '<b>המחשבון</b>'}, בשקלים?`; }
+      else if (k === 1) { text = `בקופות החיסכון של אלון ושל הדס יש ביחד ${sum} ש"ח. בקופה של אלון יש ${d} ש"ח יותר מאשר בקופה של הדס.<br>כמה כסף יש בקופה של <b>${bigQ ? 'אלון' : 'הדס'}</b>, בשקלים?`; }
+      else if (k === 2) { text = `למאיה ולהדס יש ביחד ${sum} מדבקות. למאיה יש ${d} מדבקות פחות מאשר להדס.<br>כמה מדבקות יש ל<b>${bigQ ? 'הדס' : 'מאיה'}</b>?`; }
+      else if (k === 3) { text = `בשתי כיתות ה' יש ${sum} תלמידים. בכיתה ה'1 יש ${d} תלמידים פחות מאשר בכיתה ה'2.<br>כמה תלמידים יש בכיתה <b>${bigQ ? "ה'2" : "ה'1"}</b>?`; }
+      else if (k === 4) { text = `לכבוד יום ההולדת של סבתא קנו נעמה ויואב מתנה ב-${sum} ש"ח. נעמה שילמה ${d} ש"ח יותר מיואב.<br>כמה שילם${bigQ ? 'ה <b>נעמה</b>' : ' <b>יואב</b>'}, בשקלים?`; }
+      else if (k === 5) { text = `נקבת קנגורו והגור שלה שוקלים ביחד ${sum} ק"ג. משקל האם גבוה ממשקל הגור ב-${d} ק"ג.<br>מהו משקל ${bigQ ? '<b>האם</b>' : '<b>הגור</b>'}, בק"ג?`; }
+      else { text = `מחיר ארטיק ומסטיק יחד הוא ${sum} ש"ח. מחיר הארטיק גבוה ממחיר המסטיק ב-${d} שקלים.<br>מהו מחיר ${bigQ ? '<b>הארטיק</b>' : '<b>המסטיק</b>'}, בשקלים?`; }
+      return { text, answer: bigQ ? big : small, hints: [`אם מורידים מהסכום את ההפרש (${d}), נשארים שני חלקים שווים.`, `${eq(`${sum} − ${d} = ${sum - d}`)}. עכשיו מחלקים ב-2.`, 'קיבלת את החלק הקטן. כדי לקבל את הגדול, מוסיפים את ההפרש.'], solution: `${eq(`${sum} − ${d} = ${sum - d}`)}, ${eq(`${sum - d} : 2 = ${small}`)}. הקטן: ${small}. הגדול: ${eq(`${small} + ${d} = ${big}`)}. בדיקה: ${eq(`${small} + ${big} = ${sum}`)}.` };
+  }},
+  { id:'bw13', topic:'numbers', level:3, type:'num', make(r){
+      const h = r.int(2, 5) * 100, small = r.int(1, 4) * 50 + 50, big = small + h, sum = small + big; const bigQ = r.pick([true, false]);
+      return { text: `מחיר מסך מחשב ומקלדת יחד הוא ${fmt(sum)} ש"ח. מחיר המקלדת נמוך ממחיר המסך ב-${h} ש"ח.<br>מהו מחיר ${bigQ ? '<b>המסך</b>' : '<b>המקלדת</b>'}, בשקלים?`, answer: bigQ ? big : small,
+        hints: [`אם מורידים מהסכום את ההפרש (${h}), נשארים שני חלקים שווים.`, `${eq(`${fmt(sum)} − ${h} = ${sum - h}`)}. עכשיו מחלקים ב-2.`, 'המקלדת היא החלק הקטן. המסך הוא החלק הקטן ועוד ההפרש.'], solution: `${eq(`${fmt(sum)} − ${h} = ${sum - h}`)}, ${eq(`${sum - h} : 2 = ${small}`)}. המקלדת: ${small} ש"ח. המסך: ${eq(`${small} + ${h} = ${big}`)} ש"ח.` };
+  }},
+  { id:'bw14', topic:'numbers', level:2, type:'num', make(r){
+      const k = r.int(0, 3); const m = k === 0 ? 3 : k === 3 ? r.pick([2, 3]) : 2, small = r.int(6, 24), big = small * m, sum = small + big; const bigQ = r.pick([true, false]); const pi = m === 2 ? 'פי שניים' : 'פי שלושה'; let text;
+      if (k === 0) text = `מספר הבנים שהשתתפו בחוג כדורסל היה גדול ממספר הבנות ${pi}. בסך הכול השתתפו בחוג ${sum} תלמידים.<br>כמה <b>${bigQ ? 'בנים' : 'בנות'}</b> השתתפו בחוג?`;
+      else if (k === 1) text = `לאירוע הזמינו ${sum} בלונים, חלקם אדומים וחלקם לבנים. מספר הבלונים האדומים היה כפול ממספר הבלונים הלבנים.<br>כמה בלונים <b>${bigQ ? 'אדומים' : 'לבנים'}</b> הזמינו?`;
+      else if (k === 2) text = `מחיר ארטיק ומסטיק יחד הוא ${sum} ש"ח. מחיר הארטיק גבוה ממחיר המסטיק ${pi}.<br>מהו מחיר ${bigQ ? '<b>הארטיק</b>' : '<b>המסטיק</b>'}, בשקלים?`;
+      else text = `מאיה קנתה ספר ומחשבון ושילמה ${sum} ש"ח. מחיר הספר היה גבוה ממחיר המחשבון ${pi}.<br>מהו מחיר ${bigQ ? '<b>הספר</b>' : '<b>המחשבון</b>'}, בשקלים?`;
+      return { text, answer: bigQ ? big : small, hints: [`"${m === 2 ? (k === 1 ? 'כפול' : 'פי שניים') : 'פי שלושה'}" אומר שהגדול הוא ${m} חלקים והקטן הוא חלק אחד.`, `ביחד יש ${m + 1} חלקים שווים. חלקי את ${sum} ב-${m + 1}.`, `קיבלת את החלק הקטן. הגדול הוא ${m} פעמים הקטן.`], solution: `ביחד ${m + 1} חלקים שווים: ${eq(`${sum} : ${m + 1} = ${small}`)}. הקטן: ${small}. הגדול: ${eq(`${small} × ${m} = ${big}`)}. בדיקה: ${eq(`${small} + ${big} = ${sum}`)}.` };
+  }},
+  { id:'bw15', topic:'numbers', level:3, type:'mc', make(r){
+      const sum = r.pick([12, 18, 24, 30]), d = r.pick([2, 4, 6].filter(x => x < sum / 3)); const p1 = (sum + d) / 2, p2 = sum / 3 * 2; const rel = p2 > p1 ? 'גדול' : p2 < p1 ? 'קטן' : 'שווה';
+      return { text: `לפניך שתי בעיות דומות.<br><b>בעיה ①:</b> מחיר ארטיק ומסטיק יחד הוא ${sum} ש"ח. מחיר הארטיק גבוה ממחיר המסטיק <b>ב-${d}</b> שקלים.<br><b>בעיה ②:</b> מחיר ארטיק ומסטיק יחד הוא ${sum} ש"ח. מחיר הארטיק גבוה ממחיר המסטיק <b>פי 2</b>.<br>מה נכון לגבי מחיר הארטיק?`, options: r.shuffle([[p1, p2], [p2, p1], [p1, p1], [sum - d, sum / 2]].filter((x, i, arr) => arr.findIndex(y => y[0] === x[0] && y[1] === x[1]) === i)).map(([x, y]) => ({ html: `בבעיה ① ${x} ש"ח, ובבעיה ② ${y} ש"ח`, ok: x === p1 && y === p2 })),
+        hints: ['"גבוה ב-" מדבר על הפרש (חיסור). "גבוה פי" מדבר על כפל.', `בעיה ①: מורידים את ההפרש ${d} מהסכום, מחלקים ב-2, ומוסיפים את ההפרש לארטיק.`, `בעיה ②: הארטיק הוא 2 חלקים והמסטיק חלק אחד. מחלקים את ${sum} ב-3.`], solution: `בעיה ①: ${eq(`(${sum} − ${d}) : 2 = ${(sum - d) / 2}`)} למסטיק, ו-${p1} לארטיק. בעיה ②: ${eq(`${sum} : 3 = ${sum / 3}`)} למסטיק, ו-${p2} לארטיק. בבעיה ② מחיר הארטיק ${rel}${rel === 'שווה' ? '' : ' יותר'}.` };
+  }},
+  { id:'bw16', topic:'numbers', level:3, type:'num', make(r){
+      const orit = r.int(4, 5), dadMinus = r.pick([3, 5, 7]), neta = orit * 3, mom = neta * 3, alon = orit * 2, dad = mom + dadMinus; const ask = r.int(0, 3);
+      return { text: `במשפחת ישראלי אב, אם ושלושה ילדים. אלון מבוגר מאחותו אורית פי שניים. נטע מבוגרת מאחותה אורית פי שלושה, וצעירה מאימא פי שלושה. אימא צעירה מאבא ב-${dadMinus} שנים. אבא בן ${dad}.<br>${['בת כמה <b>אימא</b>?', 'בת כמה <b>נטע</b>?', 'בת כמה <b>אורית</b>?', 'בן כמה <b>אלון</b>?'][ask]}`, answer: [mom, neta, orit, alon][ask],
+        hints: ['התחילי מהסוף: המספר היחיד שנתון הוא של אבא.', `אימא צעירה מאבא ב-${dadMinus}: מחסרים. נטע צעירה מאימא פי שלושה: מחלקים ב-3.`, 'נטע מבוגרת מאורית פי שלושה, אז אורית היא שליש מנטע. אלון הוא פעמיים אורית.'], solution: `אימא: ${eq(`${dad} − ${dadMinus} = ${mom}`)}. נטע: ${eq(`${mom} : 3 = ${neta}`)}. אורית: ${eq(`${neta} : 3 = ${orit}`)}. אלון: ${eq(`${orit} × 2 = ${alon}`)}.` };
+  }},
+  { id:'bw17', topic:'numbers', level:3, type:'mc', make(r){
+      const k = r.int(0, 2);
+      if (k === 0) { const n = r.pick([20, 30, 40]), price = r.pick([795000, 695000, 895000]), P = price + 5000, cost = r.pick([10, 12, 15].filter(c => c * 1000000 < n * P - 2000000)), profit = n * P / 1000000 - cost;
+        return { text: `קבלן בנה בניין של ${n} דירות. ההוצאות שלו על בניית הבניין היו כ-${cost} מיליון ש"ח. הוא מכר כל דירה ב-${fmt(price)} ש"ח.<br>אמדי: כמה הרוויח הקבלן בעסקה, <b>בערך</b>?`, options: r.shuffle([profit, profit + cost, profit * 10, Math.max(profit - 3, 0.5)].filter((v, i, a) => a.indexOf(v) === i)).map(v => ({ html: `כ-${v} מיליון ש"ח`, ok: v === profit })),
+          hints: [`עגלי את מחיר הדירה ל-${fmt(P)} ש"ח.`, `${eq(`${n} × ${fmt(P)}`)} נותן את כל הכסף שקיבל הקבלן.`, 'רווח הוא הכסף שקיבל פחות ההוצאות.'], solution: `${eq(`${n} × ${fmt(P)} = ${fmt(n * P)}`)}, כלומר כ-${n * P / 1000000} מיליון ש"ח. הרווח: ${eq(`${n * P / 1000000} − ${cost} = ${profit}`)} מיליון ש"ח בערך.` }; }
+      if (k === 1) { const tons = r.pick([150, 180, 120, 210]), calf = r.pick([2700, 3100, 2900, 3200, 2800]), ans = tons / 3;
+        return { text: `משקלו הממוצע של לווייתן כחול הוא כ-${tons} טונות. משקל הוולד שלו כ-${fmt(calf)} ק"ג.<br>פי כמה <b>בערך</b> גדול משקל הלווייתן הכחול ממשקל הוולד שלו? (בטונה אחת יש 1,000 ק"ג)`, options: [ans / 10, ans, ans * 10, ans * 100].map(v => ({ html: `בערך פי ${fmt(v)}`, ok: v === ans })),
+          hints: ['קודם צריך יחידות זהות. המירי את הטונות לק"ג.', `${tons} טונות הן ${fmt(tons * 1000)} ק"ג. עגלי את ${fmt(calf)} ל-3,000.`, `חשבי ${eq(`${fmt(tons * 1000)} : 3,000`)}.`], solution: `${tons} טונות = ${fmt(tons * 1000)} ק"ג. ${eq(`${fmt(tons * 1000)} : 3,000 = ${tons / 3}`)}, כלומר בערך פי ${ans}.` }; }
+      const seats = r.pick([49, 51, 52]), buses = r.pick([7, 8, 9]), g = [r.int(111, 128), r.int(111, 128), r.int(105, 122)], adults = r.pick([18, 24]), people = g[0] + g[1] + g[2] + adults, cap = seats * buses; const enough = cap >= people;
+      return { text: `תלמידי כיתות ד'-ו' תכננו לצאת באוטובוסים לנטיעות בכרמל. בכל אוטובוס יש ${seats} מקומות ישיבה. בכיתות ד' יש ${g[0]} תלמידים, בכיתות ה' יש ${g[1]} תלמידים, ובכיתות ו' יש ${g[2]} תלמידים. מצטרפים אליהם ${adults} מבוגרים מלווים.<br>האם יספיקו ${buses} אוטובוסים לכולם?`, options: r.shuffle([[true, cap - people], [false, people - cap], [true, Math.abs(cap - people) + seats], [false, Math.abs(cap - people) + seats]].filter(x => x[1] >= 0)).map(([e, d]) => ({ html: e ? (d === 0 ? 'כן, בדיוק' : `כן, ויישארו ${d} מקומות פנויים`) : `לא, יחסרו ${d} מקומות`, ok: e === enough && d === Math.abs(cap - people) })),
+        hints: ['קודם אמדי: כמה אנשים נוסעים בערך, וכמה מקומות יש בערך?', `חשבי כמה מקומות יש ב-${buses} אוטובוסים: ${eq(`${buses} × ${seats}`)}.`, 'חברי את כל התלמידים והמלווים, והשווי למספר המקומות.'], solution: `נוסעים: ${eq(`${g[0]} + ${g[1]} + ${g[2]} + ${adults} = ${people}`)}. מקומות: ${eq(`${buses} × ${seats} = ${cap}`)}. ${enough ? `יספיקו, ויישארו ${cap - people} מקומות.` : `לא יספיקו, יחסרו ${people - cap} מקומות.`}` };
+  }},
+  { id:'bw18', topic:'numbers', level:3, type:'mc', make(r){
+      const three = r.pick([true, false]); const g = r.pick([6, 9, 12, 15, 18]); const A = g * r.pick([20, 18, 25, 30]), B = g * r.pick([10, 17, 15, 12]), C = g * r.pick([7, 11, 13]);
+      const fits = n => A % n === 0 && B % n === 0 && (!three || C % n === 0); const good = r.pick([g, g / 3].filter(n => n > 1)); const bads = r.shuffle([4, 5, 7, 8, 10, 11, 14, 16, 20, 25].filter(n => !fits(n))).slice(0, 3);
+      const stuff = three ? `${A} צלחות, ${B} כוסות ו-${C} ספלים` : `${A} ספרי מתמטיקה ו-${B} ספרי מדעים`;
+      return { text: three ? `בחנות ארזו ${stuff}. כל סוג כלים ארזו באופן שווה בכל הקופסאות, כך שלא נותרו כלים לא-ארוזים. בכל קופסה היו צלחות, כוסות וספלים.<br>איזה מהמספרים יכול להיות מספר הקופסאות?` : `בבית הדפוס ארזו בארגזים ${stuff}. מספר ספרי המתמטיקה בכל ארגז היה זהה, ומספר ספרי המדעים בכל ארגז היה זהה. לא נותרו ספרים שלא נארזו.<br>איזה מהמספרים יכול להיות מספר הארגזים?`, options: r.shuffle([good, ...bads]).map(n => ({ html: ltr(String(n)), ok: n === good })),
+        hints: ['מספר הקופסאות צריך לחלק כל אחת מהכמויות בלי שארית.', 'בדקי כל אפשרות: האם כל הכמויות מתחלקות בה?', 'אפשר להיעזר בסימני התחלקות: ב-2 (ספרה זוגית), ב-3 וב-9 (סכום הספרות), ב-5 (מסתיים ב-0 או ב-5).'], solution: `${good} מחלק את כל הכמויות בלי שארית: ${[A, B].concat(three ? [C] : []).map(v => eq(`${v} : ${good} = ${v / good}`)).join(', ')}. שאר המספרים לא מחלקים את כל הכמויות.` };
+  }},
+  { id:'bw19', topic:'numbers', level:2, type:'mc', make(r){
+      const n1 = r.pick([8, 6, 9]), p1 = r.pick([40, 50, 30]), n2 = r.pick([10, 12]), p2 = r.pick([p1 - 4, p1 - 5, p1 + 5].filter(x => n2 * x !== n1 * p1)), t2 = n2 * p2; const per = r.pick([true, false]); const ok = per ? (p1 > p2 ? 1 : 2) : (n1 * p1 > t2 ? 1 : 2);
+      return { text: `בתחרות ספורט בין כיתה ה'1 לכיתה ה'2 השתתפו ${n1} תלמידים מכיתה ה'1. כל משתתף קיבל ${p1} נקודות. מכיתה ה'2 השתתפו ${n2} תלמידים. הם קיבלו יחד ${t2} נקודות, וכל משתתף קיבל מספר שווה של נקודות.<br>${per ? 'מי קיבל <b>יותר נקודות</b>: משתתף מכיתה ה\'1 או משתתף מכיתה ה\'2?' : 'איזו <b>כיתה</b> קיבלה מספר גדול יותר של נקודות?'}`, options: [{ html: per ? "משתתף מכיתה ה'1" : "כיתה ה'1", ok: ok === 1 }, { html: per ? "משתתף מכיתה ה'2" : "כיתה ה'2", ok: ok === 2 }, { html: per ? 'שניהם קיבלו אותו מספר' : 'שתיהן קיבלו אותו מספר', ok: false }],
+        hints: [per ? "לכיתה ה'1 נתון כמה קיבל כל משתתף. לכיתה ה'2 נתון הסכום, אז צריך לחלק." : "לכיתה ה'2 נתון הסכום. לכיתה ה'1 צריך לכפול.", per ? eq(`${t2} : ${n2}`) + " נותן את הנקודות של משתתף מה'2." : eq(`${n1} × ${p1}`) + " נותן את הנקודות של כיתה ה'1.", 'עכשיו השווי בין שני המספרים.'], solution: `ה'1: ${p1} נקודות למשתתף, ${eq(`${n1} × ${p1} = ${n1 * p1}`)} בסך הכול. ה'2: ${eq(`${t2} : ${n2} = ${p2}`)} למשתתף, ${t2} בסך הכול.` };
+  }},
+  { id:'bw20', topic:'numbers', level:3, type:'num', make(r){
+      const d = r.int(3, 15) * 2; const [A, Bn, thing, things] = r.pick([['יואב', 'עומר', 'גולה', 'גולות'], ['אלון', 'נדב', 'קלף', 'קלפים'], ['איתי', 'רועי', 'גוגו', 'גוגואים']]);
+      return { text: `ל${A} מספר ${things}. ל${Bn} יש ${d} ${things} יותר מאשר ל${A}. הם שיחקו יחד, ו${Bn} הפסיד ${things} ל${A} (כל ${thing} ש${Bn} מפסיד עובר${thing === 'גולה' ? 'ת' : ''} ל${A}).<br>כמה ${things} ${Bn} צריך להפסיד, כדי שבתום המשחק יהיה לשניהם אותו מספר ${things}?`, answer: d / 2,
+        hints: [`כל ${thing} שעובר${thing === 'גולה' ? 'ת' : ''} מ${Bn} ל${A} מקטין את ${Bn} ב-1 ומגדיל את ${A} ב-1.`, 'כלומר כל העברה כזאת מקטינה את ההפרש ביניהם ב-2.', `נסי עם מספרים: נניח של${A} יש 10 ${things}. כמה יש ל${Bn}? מה קורה אחרי העברה אחת?`], solution: `כל העברה מקטינה את ההפרש ב-2. לכן צריך להעביר חצי מההפרש: ${eq(`${d} : 2 = ${d / 2}`)}. התשובה לא תלויה במספר שהיה להם בהתחלה.` };
+  }},
+  /* ---- הרחבה וצמצום של שברים ---- */
+  { id:'bf1', topic:'fractions', level:2, type:'num', make(r){
+      const [a, b] = r.pick([[1, 3], [2, 3], [3, 5], [1, 2], [3, 4], [2, 5], [1, 4]]); const ms = r.shuffle([2, 3, 4, 6, 10]).slice(0, 3); const forms = [[a * ms[0], b * ms[0]], [a * ms[1], b * ms[1]], [a, b], [a * ms[2], b * ms[2]]]; const hole = r.int(1, 3), top = r.pick([true, false]);
+      const show = forms.map((f, i) => i === hole ? (top ? frac('?', f[1]) : frac(f[0], '?')) : frac(f[0], f[1])).join(' = ');
+      return { text: `השלימי את המספר החסר, כך שכל השברים יהיו שווים:<br><span class="ltr">${show}</span>`, answer: top ? forms[hole][0] : forms[hole][1],
+        hints: ['כל השברים בשרשרת שווים זה לזה. אפשר להשוות את השבר החסר לכל אחד מהם.', 'בחרי שבר נוח מהשרשרת, ובדקי: במה כפלו או חילקו כדי להגיע לשבר החסר?', 'את אותה פעולה עושים גם במונה וגם במכנה.'], solution: `כל השברים שווים ל-${eq(`${a}/${b}`)}. השבר החסר הוא ${eq(`${forms[hole][0]}/${forms[hole][1]}`)}.` };
+  }},
+  { id:'bf2', topic:'fractions', level:2, type:'mc', make(r){
+      const [a, b] = r.pick([[2, 3], [3, 4], [5, 6], [1, 2], [3, 5], [4, 5], [2, 5]]); const m = r.pick([2, 3, 4]), k = r.pick([-1, 0, 0, 1]); const L = [a * m + k, b * m], R = [a, b]; const flip = r.pick([true, false]); const [P, Q] = flip ? [R, L] : [L, R]; const s = signOf(P[0] * Q[1], Q[0] * P[1]);
+      return { text: `היעזרי בהרחבה או בצמצום, והשלימי את הסימן המתאים:<br><span class="ltr">${frac(P[0], P[1])} &nbsp;☐&nbsp; ${frac(Q[0], Q[1])}</span>`, options: SIGN_OPTS(s),
+        hints: ['כדי להשוות שברים, נוח שיהיה להם אותו מכנה.', `הרחיבי את ${eq(`${a}/${b}`)} ב-${m}, כך שהמכנה יהיה ${b * m}.`, 'כשהמכנים שווים, השבר עם המונה הגדול יותר הוא הגדול.'], solution: `${eq(`${a}/${b} = ${a * m}/${b * m}`)}. ${k === 0 ? 'השברים שווים' : `משווים את ${eq(`${L[0]}/${L[1]}`)} ל-${eq(`${a * m}/${b * m}`)}`}: ${eq(`${P[0]}/${P[1]} ${s} ${Q[0]}/${Q[1]}`)}.` };
+  }},
+  { id:'bf3', topic:'fractions', level:2, type:'num', make(r){
+      const [a, b] = r.pick([[2, 5], [1, 2], [1, 3], [2, 3], [3, 4], [14, 15], [3, 5], [5, 6], [3, 7]]); const m = r.pick([2, 3, 4, 5, 6, 10]); const top = r.pick([true, false]);
+      return { text: `צמצמי את השבר ${frac(a * m, b * m)} <b>ככל האפשר</b>.<br>מהו ${top ? '<b>המונה</b>' : '<b>המכנה</b>'} של השבר המצומצם?`, answer: top ? a : b,
+        hints: ['צמצום: מחלקים את המונה ואת המכנה באותו מספר.', `חפשי מספר שגם ${a * m} וגם ${b * m} מתחלקים בו.`, 'אחרי הצמצום בדקי שוב: אולי אפשר לצמצם עוד פעם.'], solution: `מחלקים את המונה ואת המכנה ב-${m}: ${eq(`${a * m}/${b * m} = ${a}/${b}`)}. אי אפשר לצמצם יותר.` };
+  }},
+  { id:'bf4', topic:'fractions', level:1, type:'num', make(r){
+      const [a, b] = r.pick([[2, 5], [3, 7], [1, 4], [2, 3], [3, 4], [5, 8], [4, 9]]); const m = r.pick([2, 3, 4, 5, 6, 10]); const down = r.pick([true, false]);
+      return { text: down ? `כתבי את המספר שחילקו בו את המונה ואת המכנה:<br><span class="ltr">${frac(a * m, b * m)} = ${frac(a, b)}</span>` : `פי כמה גדלו המונה והמכנה?<br><span class="ltr">${frac(a, b)} = ${frac(a * m, b * m)}</span>`, answer: m,
+        hints: [down ? 'בצמצום מחלקים את המונה ואת המכנה באותו מספר.' : 'בהרחבה כופלים את המונה ואת המכנה באותו מספר.', `הסתכלי על המונים: ${down ? `${a * m} חלקי כמה נותן ${a}?` : `${a} כפול כמה נותן ${a * m}?`}`, 'בדקי שאותו מספר מתאים גם למכנים.'], solution: down ? `${eq(`${a * m} : ${m} = ${a}`)} וגם ${eq(`${b * m} : ${m} = ${b}`)}. חילקו ב-${m}.` : `${eq(`${a} × ${m} = ${a * m}`)} וגם ${eq(`${b} × ${m} = ${b * m}`)}. גדלו פי ${m}.` };
+  }},
+  { id:'bf5', topic:'fractions', level:1, type:'num', make(r){
+      const [a, b] = r.pick([[3, 7], [5, 8], [7, 10], [2, 9], [4, 5], [5, 6], [3, 8]]); const m = r.pick([2, 3, 4, 5]); const top = r.pick([true, false]);
+      return { text: `הרחיבי את השבר ${frac(a, b)} באמצעות כפל המונה והמכנה ב-${m}.<br>מהו ${top ? '<b>המונה</b>' : '<b>המכנה</b>'} של השבר שהתקבל?`, answer: top ? a * m : b * m,
+        hints: ['בהרחבה כופלים גם את המונה וגם את המכנה באותו מספר.', `המונה: ${eq(`${a} × ${m}`)}. המכנה: ${eq(`${b} × ${m}`)}.`, 'השבר החדש שווה לשבר המקורי, רק החלקים קטנים יותר ויש יותר מהם.'], solution: eq(`${a}/${b} = ${a * m}/${b * m}`) + '.' };
+  }},
+  { id:'bf6', topic:'fractions', level:2, type:'num', make(r){
+      const [a, b] = r.pick([[1, 2], [1, 3], [2, 3], [3, 4], [2, 5]]); const m1 = r.pick([2, 3, 4, 5]), m2 = r.pick([2, 3, 4, 5, 6].filter(x => x !== m1)); const askFirst = r.pick([true, false]);
+      return { text: `לפניך שרשרת של צמצום ואחריו הרחבה:<br><span class="ltr">${frac(a * m1, b * m1)} → ${frac(a, b)} → ${frac(a * m2, b * m2)}</span><br>${askFirst ? 'במה <b>צמצמו</b> בצעד הראשון?' : 'במה <b>הרחיבו</b> בצעד השני?'}`, answer: askFirst ? m1 : m2,
+        hints: ['בצמצום מחלקים את המונה ואת המכנה באותו מספר. בהרחבה כופלים.', askFirst ? `${a * m1} חלקי כמה נותן ${a}?` : `${a} כפול כמה נותן ${a * m2}?`, 'בדקי שהמספר מתאים גם למכנה.'], solution: `צמצמו ב-${m1}: ${eq(`${a * m1}/${b * m1} = ${a}/${b}`)}. הרחיבו ב-${m2}: ${eq(`${a}/${b} = ${a * m2}/${b * m2}`)}.` };
+  }},
+  { id:'bf7', topic:'fractions', level:2, type:'multi', make(r){
+      const n = r.pick([4, 3, 6]); const pool = n === 4 ? [[8, 12, 1], [12, 16, 1], [4, 8, 1], [16, 20, 1], [5, 8, 0], [10, 16, 0], [9, 12, 0], [6, 20, 0], [8, 14, 0]] : n === 3 ? [[6, 9, 1], [9, 12, 1], [3, 15, 1], [12, 21, 1], [6, 8, 0], [9, 10, 0], [5, 12, 0], [3, 8, 0], [10, 15, 0]] : [[6, 12, 1], [12, 18, 1], [18, 24, 1], [6, 30, 1], [6, 8, 0], [9, 12, 0], [4, 18, 0], [10, 12, 0], [3, 6, 0]];
+      const yes = r.shuffle(pool.filter(p => p[2])).slice(0, r.int(2, 3)), no = r.shuffle(pool.filter(p => !p[2])).slice(0, 5 - yes.length);
+      return { text: `סמני את <b>כל</b> השברים שאפשר לצמצם ב-${n}.`, options: r.shuffle([...yes, ...no]).map(p => ({ html: `<span class="ltr">${frac(p[0], p[1])}</span>`, ok: !!p[2] })),
+        hints: [`אפשר לצמצם ב-${n} רק אם גם המונה וגם המכנה מתחלקים ב-${n}.`, 'בדקי כל שבר: קודם את המונה, אחר כך את המכנה.', 'יש יותר משבר אחד נכון.'], solution: `אפשר לצמצם ב-${n}: ${yes.map(p => eq(`${p[0]}/${p[1]}`)).join(', ')}. בשאר השברים המונה או המכנה לא מתחלקים ב-${n}.` };
+  }},
+  { id:'bf8', topic:'fractions', level:3, type:'multi', make(r){
+      const d = r.pick([28, 24, 30, 36]); const divs = []; for (let i = 2; i < d; i++) if (d % i === 0) divs.push(i); const yes = r.shuffle(divs).slice(0, 3), no = r.shuffle([5, 8, 9, 11, 16, 18, 20, 21, 25].filter(x => d % x !== 0 && x < d)).slice(0, 3);
+      return { text: `לשבר מסוים יש מכנה ${d}. צמצמו את השבר.<br>סמני את <b>כל</b> המספרים שיכולים להיות המכנה של השבר אחרי הצמצום.`, options: r.shuffle([...yes, ...no]).map(x => ({ html: ltr(String(x)), ok: yes.includes(x) })),
+        hints: ['בצמצום מחלקים את המכנה במספר שלם.', `לכן המכנה החדש חייב להיות מספר ש-${d} מתחלק בו.`, `בדקי כל מספר: האם ${d} מתחלק בו בלי שארית?`], solution: `${d} מתחלק ב-${yes.slice().sort((x, y) => x - y).join(', ')}, ולכן הם יכולים להיות המכנה אחרי הצמצום. ${d} לא מתחלק ב-${no.slice().sort((x, y) => x - y).join(', ')}.` };
+  }},
+  { id:'bf9', topic:'fractions', level:2, type:'mc', make(r){
+      const [a, b, n] = r.pick([[7, 8, 4], [9, 12, 4], [8, 12, 4], [5, 10, 2], [6, 9, 3], [10, 15, 2], [6, 14, 2], [9, 15, 5], [12, 16, 4], [6, 8, 4], [10, 12, 4], [9, 12, 3], [8, 20, 4], [10, 14, 5], [6, 15, 3], [4, 6, 3], [15, 20, 5], [9, 21, 3], [12, 18, 6], [6, 10, 6], [14, 21, 7], [8, 10, 5]]); const can = a % n === 0 && b % n === 0; const badNum = a % n ? a : b, goodNum = a % n === 0 ? a : b % n === 0 ? b : null;
+      const opts = can ? [{ html: `כן, כי גם ${a} וגם ${b} מתחלקים ב-${n}`, ok: true }, { html: `לא, כי ${n} קטן מדי`, ok: false }, { html: `לא, כי מותר לצמצם רק במספר ששווה למונה`, ok: false }, { html: 'לא, כי אי אפשר לצמצם שברים שקטנים מ-1', ok: false }]
+        : [{ html: `לא, כי ${badNum} לא מתחלק ב-${n}`, ok: true }, { html: goodNum ? `כן, כי ${goodNum} מתחלק ב-${n}` : `כן, כי ${n} קטן מ-${a} ומ-${b}`, ok: false }, { html: `כן, כי גם ${a} וגם ${b} מתחלקים ב-${n}`, ok: false }, { html: 'לא, כי אי אפשר לצמצם שברים שקטנים מ-1', ok: false }];
+      return { text: `האם אפשר לצמצם את השבר ${frac(a, b)} ב-${n}?`, options: r.shuffle(opts),
+        hints: ['בצמצום מחלקים גם את המונה וגם את המכנה באותו מספר.', `בדקי: האם ${a} מתחלק ב-${n}? האם ${b} מתחלק ב-${n}?`, 'אם אחד מהם לא מתחלק, אי אפשר לצמצם במספר הזה.'], solution: can ? `אפשר: ${eq(`${a}/${b} = ${a / n}/${b / n}`)}.` : `אי אפשר, כי ${badNum} לא מתחלק ב-${n}. בצמצום גם המונה וגם המכנה צריכים להתחלק.` };
+  }},
+  { id:'bf10', topic:'fractions', level:2, type:'mc', make(r){
+      const d = r.pick([12, 10, 16, 20, 18]); const three = r.pick([true, false]); let nums, sub = false; let tries = 0;
+      do { nums = three ? [r.int(1, 4), r.int(1, 4), r.int(1, 5)] : [r.int(1, d - 2), r.int(1, d - 2)]; sub = !three && r.pick([true, false]); if (sub && nums[0] <= nums[1]) nums = [Math.max(...nums) + 1, Math.min(...nums)]; tries++; } while (tries < 60 && (() => { const t = sub ? nums[0] - nums[1] : nums.reduce((x, y) => x + y, 0); return t <= 0 || t >= d || gcd(t, d) === 1; })());
+      const t = sub ? nums[0] - nums[1] : nums.reduce((x, y) => x + y, 0); const g = gcd(t, d); const good = [t / g, d / g]; const cand = [[t, d * nums.length], [t / g, d], [t, d / g], [t / g + 1, d / g], [t + 1, d]].filter(c => c[0] * good[1] !== good[0] * c[1] && c[0] > 0);
+      const seen = new Set(); const bads = cand.filter(c => { const k = c.join('/'); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
+      return { text: `פתרי, וכתבי את התוצאה כשבר <b>מצומצם</b>:<br><span class="ltr">${nums.map(x => frac(x, d)).join(sub ? ' − ' : ' + ')} =</span>`, options: r.shuffle([good, ...bads]).map(c => ({ html: `<span class="ltr">${frac(c[0], c[1])}</span>`, ok: c === good })),
+        hints: [`המכנים שווים, אז ${sub ? 'מחסרים' : 'מחברים'} רק את המונים. המכנה נשאר ${d}.`, `${eq(nums.join(sub ? ' − ' : ' + ') + ' = ' + t)}, כלומר ${eq(`${t}/${d}`)}.`, `עכשיו צמצמי: במה מתחלקים גם ${t} וגם ${d}?`], solution: `${eq(`${nums.map(x => x + '/' + d).join(sub ? ' − ' : ' + ')} = ${t}/${d}`)}. מצמצמים ב-${g}: ${eq(`${t}/${d} = ${good[0]}/${good[1]}`)}.` };
+  }},
+  { id:'bf11', topic:'fractions', level:3, type:'mc', make(r){
+      const d = r.pick([16, 15, 12, 10]); const sub = r.pick([true, false]); let w1, w2, n1, n2, t, tries = 0;
+      do { w1 = r.int(2, 5); w2 = r.int(1, sub ? w1 - 1 : 3); n1 = r.int(1, d - 1); n2 = r.int(1, d - 1); t = sub ? n1 - n2 : n1 + n2; tries++; } while (tries < 80 && (t <= 0 || t >= d || gcd(t, d) === 1));
+      const w = sub ? w1 - w2 : w1 + w2, g = gcd(t, d); const good = [w, t / g, d / g]; const bads = [[w, t, d * 2], [sub ? w1 + w2 : Math.abs(w1 - w2) || w + 1, t / g, d / g], (t / g + 1 < d / g ? [w, t / g + 1, d / g] : t / g > 1 ? [w, t / g - 1, d / g] : [w, t / g, d / g * 2])];
+      return { text: `פתרי, וכתבי את התוצאה כשהשבר <b>מצומצם</b>:<br><span class="ltr">${w1} ${frac(n1, d)} ${sub ? '−' : '+'} ${w2} ${frac(n2, d)} =</span>`, options: r.shuffle([good, ...bads]).map(c => ({ html: mixed(c[0], c[1], c[2]), ok: c === good })),
+        hints: ['פתרי בנפרד את השלמים ובנפרד את השברים.', `שלמים: ${eq(`${w1} ${sub ? '−' : '+'} ${w2} = ${w}`)}. שברים: ${sub ? 'מחסרים' : 'מחברים'} את המונים, והמכנה נשאר ${d}.`, `קיבלת ${eq(`${t}/${d}`)}. עכשיו צמצמי אותו.`], solution: `שלמים: ${eq(`${w1} ${sub ? '−' : '+'} ${w2} = ${w}`)}. שברים: ${eq(`${n1}/${d} ${sub ? '−' : '+'} ${n2}/${d} = ${t}/${d} = ${t / g}/${d / g}`)}. התשובה: ${mixed(w, t / g, d / g)}.` };
+  }},
+  { id:'bf12', topic:'fractions', level:3, type:'mc', make(r){
+      const k = r.pick([3, 6, 8, 9, 14, 15, 16, 18, 20, 21, 4]); const forms = { 3: [[3, 12], [6, 24]], 4: [[1, 3], [12, 36]], 6: [[1, 2], [18, 36], [12, 24]], 8: [[2, 3], [16, 24]], 9: [[3, 4], [27, 36]], 14: [[7, 6], [28, 24]], 15: [[5, 4], [30, 24]], 16: [[4, 3], [32, 24]], 18: [[3, 2], [9, 6], [36, 24]], 20: [[5, 3], [10, 6]], 21: [[7, 4], [42, 24]] }[k];
+      const good = r.pick(forms); const wrong = r.shuffle([[k, 24], [12, k], [k + 1, 12], [k - 1, 12], [k, 6]].filter(c => c[1] > 0 && c[0] > 0 && c[0] * 12 !== k * c[1])).slice(0, 3);
+      return { text: 'איזה שבר מתאים לנקודה שמסומנת על ישר המספרים?<br>(הישר מחולק ל-12 חלקים שווים בין 0 ל-1, ול-12 חלקים שווים בין 1 ל-2.)', svg: line02Svg(k), options: r.shuffle([good, ...wrong]).map(c => ({ html: `<span class="ltr">${frac(c[0], c[1])}</span>`, ok: c === good })),
+        hints: ['ספרי כמה קפיצות קטנות יש מ-0 עד הנקודה. כל קפיצה היא חלק אחד מתוך 12.', `הנקודה נמצאת ב-${eq(`${k}/12`)}. עכשיו חפשי שבר ששווה לו.`, 'נסי לצמצם או להרחיב כל אחד מהשברים שבתשובות, כך שהמכנה יהיה 12.'], solution: `הנקודה נמצאת ב-${eq(`${k}/12`)}, וזה שווה ל-${eq(`${good[0]}/${good[1]}`)}.` };
+  }},
+  { id:'bf13', topic:'fractions', level:2, type:'frac', make(r){
+      const d = r.pick([12, 10, 15, 16, 18]); let k; do { k = r.int(2, d - 2); } while (gcd(k, d) === 1); const [place, done] = r.pick([['ערוגה', 'שתולה בפרחים'], ['גדר', 'צבועה'], ['חומה', 'בנויה']]);
+      return { text: `${frac(k, d)} מה${place} כבר ${done}.<br>איזה חלק מה${place} <b>נותר</b>? כתבי כשבר מצומצם.`, answer: [(d - k) / gcd(d - k, d), d / gcd(d - k, d)],
+        hints: [`ה${place} השלמה היא ${eq(`${d}/${d}`)}.`, `חסרי: ${eq(`${d}/${d} − ${k}/${d}`)}.`, 'צמצמי את התוצאה: חלקי את המונה ואת המכנה באותו מספר.'], solution: `${eq(`${d}/${d} − ${k}/${d} = ${d - k}/${d}`)}. אחרי צמצום ב-${gcd(d - k, d)}: ${eq(`${(d - k) / gcd(d - k, d)}/${d / gcd(d - k, d)}`)}.` };
+  }},
+  { id:'bf14', topic:'fractions', level:3, type:'mc', make(r){
+      const total = r.pick([36, 24, 40, 32]), half = total / 2, quarter = total / 4; const ate = r.pick([total - quarter, total - quarter - 1, half + 2, half, half - 2]); const left = total - ate; const moreHalf = ate > half, leftQuarter = left === quarter;
+      const ans = moreHalf && leftQuarter ? 'שניהם צודקים' : moreHalf ? 'רק אלון צודק' : leftQuarter ? 'רק נעמה צודקת' : 'אף אחד מהם לא צודק';
+      return { text: `עוגה נחתכה ל-${total} חלקים שווים. הילדים אכלו ${ate} חלקים.<br>אלון אמר: "אכלנו יותר מחצי עוגה."<br>נעמה אמרה: "נותר רבע מהעוגה."<br>מי צודק?`, options: ['רק אלון צודק', 'רק נעמה צודקת', 'שניהם צודקים', 'אף אחד מהם לא צודק'].map(s => ({ html: s, ok: s === ans })),
+        hints: [`חצי מהעוגה הוא ${half} חלקים. רבע מהעוגה הוא ${quarter} חלקים.`, `כמה חלקים נותרו? ${eq(`${total} − ${ate}`)}.`, 'בדקי כל משפט בנפרד.'], solution: `אכלו ${ate} חלקים, וחצי הוא ${half}: ${moreHalf ? 'אכלו יותר מחצי, אלון צודק' : 'לא אכלו יותר מחצי, אלון טועה'}. נותרו ${left} חלקים, ורבע הוא ${quarter}: ${leftQuarter ? 'נעמה צודקת' : 'נעמה טועה'}.` };
+  }},
+  { id:'bf15', topic:'fractions', level:3, type:'num', make(r){
+      const [k, d] = r.pick([[2, 12], [3, 12], [2, 10], [4, 12], [3, 15], [2, 8], [6, 9], [4, 10], [8, 12], [6, 15], [4, 16], [6, 8], [10, 12], [9, 12], [4, 14], [6, 16], [10, 15], [6, 18], [8, 20], [9, 15]]); const g = gcd(k, d); const [who, what] = r.pick([['מהחניכים בקבוצה', 'לא הגיעו לפעולה'], ['מהתלמידים בחוג', 'הגיעו באופניים'], ['מהילדים בקייטנה', 'בחרו בחוג שחייה']]); return { text: `${frac(k, d)} ${who} ${what}.<br>מהו מספר הילדים <b>הקטן ביותר</b> שיכול להיות שם?`, answer: d / g, hints: ['מספר הילדים צריך להתאים לשבר, כך שיתקבל מספר שלם של ילדים.', `אפשר לצמצם את ${eq(`${k}/${d}`)} לשבר עם מכנה קטן יותר.`, 'המכנה של השבר המצומצם הוא המספר הקטן ביותר האפשרי.'], solution: `מצמצמים: ${eq(`${k}/${d} = ${k / g}/${d / g}`)}. בקבוצה של ${d / g} ילדים, ${k / g} מהם מתאימים לתיאור. זה המספר הקטן ביותר האפשרי.` };
+  }},
+  { id:'bf16', topic:'fractions', level:1, type:'num', make(r){
+      const [b, m] = r.pick([[3, 2], [3, 4], [2, 3], [4, 2], [2, 4], [5, 2], [4, 3]]); const a = r.int(1, b - 1);
+      return { text: `בפס העליון צבועים ${frac(a, b)}.<br>כמה חלקים צריך לצבוע בפס התחתון, כדי שיהיה צבוע בו <b>אותו חלק</b>?`, svg: `${barSvg(b, a)}<div style="height:10px"></div>${barSvg(b * m, 0)}`, answer: a * m,
+        hints: [`הפס התחתון מחולק ל-${b * m} חלקים. כל חלק בפס העליון שווה ל-${m} חלקים בפס התחתון.`, `${eq(`${a}/${b} = ?/${b * m}`)}`, `המכנה גדל פי ${m}, אז גם המונה גדל פי ${m}.`], solution: `${eq(`${a}/${b} = ${a * m}/${b * m}`)}. צריך לצבוע ${a * m} חלקים.` };
+  }},
+  { id:'bf17', topic:'fractions', level:2, type:'mc', make(r){
+      const [a1, b1] = r.pick([[8, 10], [6, 8], [9, 12], [4, 6]]); const g = gcd(a1, b1); const base = [a1 / g, b1 / g]; const m = r.pick([2, 3]); const k = r.pick([-1, 1]); const other = [base[0] * m + k, base[1] * m]; const win = k > 0 ? 2 : 1;
+      return { text: `במשחק "מלחמת שברים" מנצח מי שיש לו השבר הגדול יותר.<br>אלון קיבל ${frac(a1, b1)} ונעמה קיבלה ${frac(other[0], other[1])}.<br>מי ניצח?`, options: [{ html: 'אלון', ok: win === 1 }, { html: 'נעמה', ok: win === 2 }, { html: 'תיקו, השברים שווים', ok: false }],
+        hints: ['כדי להשוות, כדאי להביא את שני השברים לאותו מכנה.', `צמצמי את ${eq(`${a1}/${b1}`)} ואז הרחיבי אותו למכנה ${other[1]}.`, 'כשהמכנים שווים, משווים את המונים.'], solution: `${eq(`${a1}/${b1} = ${base[0]}/${base[1]} = ${base[0] * m}/${base[1] * m}`)}. משווים ל-${eq(`${other[0]}/${other[1]}`)}: ${win === 1 ? 'אלון' : 'נעמה'} ${win === 1 ? 'ניצח' : 'ניצחה'}.` };
+  }},
+];
+/* Arithmetic inside a Hebrew sentence must stay left to right: wrap every run of numbers and operation signs that is not already wrapped. */
+const mathLtr = s => String(s).split(/(\u2066[^\u2069]*\u2069|<[^>]+>)/).map((part, i) => i % 2 ? part : part.replace(/[(\d_][\d,()_]*(?: [×:+−=<>≈] [(\d_][\d,()_]*)+/g, m => { const tail = (m.match(/[,(]+$/) || [''])[0]; return eq(m.slice(0, m.length - tail.length)) + tail; })).join('');
+G5_BOOK.forEach(d => { const make = d.make; d.make = r => { const q = make.call(d, r); q.solution = mathLtr(q.solution); q.hints = q.hints.map(mathLtr); return q; }; });
+
 const SUBJECTS = {
-  'g5-math-new': { student: 'g5', subject: 'מתמטיקה', title: 'מבחן במתמטיקה', minutes: 60, quota: { numbers: 10, fractions: 9, geometry: 7, data: 1 }, questions: uniqKinds([G5_MID_C, G5_MID_B, G5_MID, G5_MATH_1]) },
+  'g5-math-new': { student: 'g5', subject: 'מתמטיקה', title: 'מבחן במתמטיקה', minutes: 60, quota: { numbers: 10, fractions: 9, geometry: 7, data: 1 }, questions: uniqKinds([G5_BOOK, G5_MID_C, G5_MID_B, G5_MID, G5_MATH_1]) },
   'g5-english-new': { student: 'g5', subject: 'אנגלית', title: 'מבחן באנגלית', minutes: 30, practice: 'g5-english-1', quota: { enbe: 4, enhave: 4, enneg: 4, enq: 4, enmix: 4 }, questions: uniqKinds([G5_ENGLISH_1]) },
   'g3-math-new': { student: 'g3', subject: 'מתמטיקה', title: 'מבחן במתמטיקה', minutes: 35, quota: { tens: 3, compare: 2, calc: 4, add: 4, muldiv: 3, angles: 2 }, questions: uniqKinds([G3_MATH_1, G3_NEW, G3_CALC, G3_REVIEW]) },
   'g3-english-new': { student: 'g3', subject: 'אנגלית', title: 'מבחן באנגלית', minutes: 30, quota: { gletters: 2, gwords: 5, glisten: 3, gsent: 5, gwrite: 3 }, questions: uniqKinds([G3_ENGLISH_1, G3_ENGLISH_2]) },
@@ -2019,7 +2420,7 @@ function sayOf(q){ return q.say || (q.type === 'str' ? q.accept[0] : ''); }
   const CFG = Object.assign({ key: 'mathPractice.v1', title: 'תרגול מהיר במתמטיקה', retry: 'קראי את הרמז ובדקי את החישוב.',
     topics: { numbers: 'מספרים טבעיים', fractions: 'שברים', geometry: 'גיאומטריה', data: 'חקר נתונים' },
     exam: { numbers: 7, fractions: 7, geometry: 5, data: 1 }, notebookOption: true,
-    pool: () => [...G5_MID_C, ...G5_MID_B, ...G5_MID, ...G5_MATH_1] }, window.PRACTICE || {});
+    pool: () => [...G5_BOOK, ...G5_MID_C, ...G5_MID_B, ...G5_MID, ...G5_MATH_1] }, window.PRACTICE || {});
   const KEY = CFG.key;
   const TOPIC_NAMES = CFG.topics; const TOPIC_ORDER = Object.keys(TOPIC_NAMES);
   const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>';
