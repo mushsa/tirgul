@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+# Private material: never commit
+inbox/
+private/
+PROJECT_BRIEF.md
+.DS_Store
+.claude/

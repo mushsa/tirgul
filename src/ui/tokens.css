@@ -1,0 +1,40 @@
+/* Design tokens: "warm and happy". Every colour in the app comes from here. */
+@font-face { font-family: Rubik; src: url('../fonts/rubik-hebrew-wght-normal.woff2') format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: Rubik; src: url('../fonts/rubik-latin-wght-normal.woff2') format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0000-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2212; }
+@font-face { font-family: Fredoka; src: url('../fonts/fredoka-hebrew-wght-normal.woff2') format('woff2'); font-weight: 300 700; font-display: swap; unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: Fredoka; src: url('../fonts/fredoka-latin-wght-normal.woff2') format('woff2'); font-weight: 300 700; font-display: swap; unicode-range: U+0000-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2212; }
+
+:root {
+  color-scheme: light dark;
+  --font-body: Rubik, 'Arial Hebrew', Arial, sans-serif;
+  --font-display: Fredoka, Rubik, 'Arial Hebrew', Arial, sans-serif;
+  --radius: 18px; --radius-lg: 26px; --pill: 999px; --tap: 48px;
+
+  --bg: #FFF8EE; --card: #FFFFFF; --text: #43291C; --muted: #7A5B4B; --line: #EBDCCB;
+  --coral: #C64A22; --on-coral: #FFFFFF; --coral-edge: #96330F; --coral-soft: #FFE4D8; --on-coral-soft: #8A2F10;
+  --mint: #12755F; --mint-soft: #D3F2E7; --on-mint-soft: #0C5343;
+  --amber: #F5B335; --amber-soft: #FFEBC2; --on-amber-soft: #6E4300;
+  --berry: #7A4A9E; --berry-soft: #F0E3F8; --on-berry-soft: #5A3178;
+  --fig-fill: #F28B63; --fig-empty: #FFFFFF;
+  --shadow: 0 2px 0 #EBDCCB, 0 10px 24px -14px #7A4A2A55;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) {
+  --bg: #231813; --card: #33251E; --text: #FBEFE2; --muted: #D3B9A6; --line: #4F3B30;
+  --coral: #FF9270; --on-coral: #3A1405; --coral-edge: #C05A38; --coral-soft: #54301F; --on-coral-soft: #FFCDB9;
+  --mint: #6FD6BA; --mint-soft: #1D453A; --on-mint-soft: #BDF0E0;
+  --amber: #F7BE4F; --amber-soft: #523B12; --on-amber-soft: #FFE0A0;
+  --berry: #CFA5EC; --berry-soft: #432F54; --on-berry-soft: #EBD5FA;
+  --fig-fill: #E0764E; --fig-empty: #33251E;
+  --shadow: 0 2px 0 #1A110D;
+} }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #231813; --card: #33251E; --text: #FBEFE2; --muted: #D3B9A6; --line: #4F3B30;
+  --coral: #FF9270; --on-coral: #3A1405; --coral-edge: #C05A38; --coral-soft: #54301F; --on-coral-soft: #FFCDB9;
+  --mint: #6FD6BA; --mint-soft: #1D453A; --on-mint-soft: #BDF0E0;
+  --amber: #F7BE4F; --amber-soft: #523B12; --on-amber-soft: #FFE0A0;
+  --berry: #CFA5EC; --berry-soft: #432F54; --on-berry-soft: #EBD5FA;
+  --fig-fill: #E0764E; --fig-empty: #33251E;
+  --shadow: 0 2px 0 #1A110D;
+}
+:root[data-theme='light'] { color-scheme: light; }

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Blocks a push that would publish a personal detail. Rebuilds first, so the scan sees the current site.
+shas=""
+while read -r _ sha _ _; do
+  case "$sha" in *[!0]*) shas="$shas $sha" ;; esac
+done
+[ -z "$shas" ] && exit 0
+npm run --silent build && npx tsx tools/scan.ts --push $shas || { echo "push blocked" >&2; exit 1; }

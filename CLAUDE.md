@@ -1,0 +1,11 @@
+# Working on this repo
+
+- Answer the owner in Hebrew. Code, comments, commits and docs are in English. All text the children see is Hebrew, plain spelling, no nikud, feminine address.
+- This repo is public. Never commit names or details of the children, family, school or teachers. Pupils are `g5` and `g3`. `inbox/`, `private/` and `PROJECT_BRIEF.md` stay local; read the brief when it is there.
+- Never bypass the push guard (`--no-verify`). A push to `main` deploys the live site: ask the owner first.
+- Plan each milestone and get the owner's go before building.
+- A question that already appeared must not come back. Do not weaken this rule or its check.
+- Every math run goes through `ltr()` / `frac()`. One exercise is one run: `ltr(\`${frac(1, 2)} ? ${frac(3, 4)}\`)`, not three runs in a row. Do not put `:` between two numbers as punctuation, it reads as division.
+- Division is written `:`. No timers, no pressure language.
+- `legacy/` is published unchanged at the site root; the girls have those links. Edits there come only from the old project's build.
+- Run `npm test` before saying something is done.

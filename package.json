@@ -1,0 +1,29 @@
+{
+  "name": "tirgul",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build && tsx tools/assemble.ts",
+    "gate:kinds": "vitest run tests/kinds.test.ts",
+    "gate:exams": "vitest run tests/exams.test.ts tests/engine.test.ts",
+    "gate:browser": "playwright test",
+    "gate:privacy": "vitest run tests/scan.test.ts && tsx tools/scan.ts",
+    "test": "npm run typecheck && npm run build && npm run gate:kinds && npm run gate:exams && npm run gate:browser && npm run gate:privacy",
+    "preview": "tsx tools/serve.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^20.19.43",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^4.1.12"
+  }
+}
