@@ -6,7 +6,7 @@
  * where just the general patterns run (the names are never sent there).
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { listFiles } from './files.ts';
@@ -50,7 +50,7 @@ function main(): void {
   if (!existsSync('dist')) throw new Error('dist/ is missing: run the build first');
 
   const files = [...listFiles('dist').map((f) => join('dist', f)),
-    ...git('ls-files', '-z', '--cached', '--others', '--exclude-standard').split('\0').filter((f) => f && existsSync(f))];
+    ...git('ls-files', '-z', '--cached', '--others', '--exclude-standard').split('\0').filter((f) => f && existsSync(f) && statSync(f).isFile())];
   const bad = files.flatMap((f) => {
     const data = readFileSync(f);
     return [...scanText(`name of ${f}`, f, rules), ...(isBinary(data) ? [] : scanText(f, data.toString('utf8'), rules))];
