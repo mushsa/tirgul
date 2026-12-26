@@ -3,8 +3,8 @@
  * checks have real content before the full bank is ported.
  */
 import type { Kind } from '../../../src/engine/types.ts';
-import { angleSvg, barSvg, pieSvg } from '../figures.ts';
-import { en, fmt, frac, ltr } from '../format.ts';
+import { angleSvg, barSvg, pieSvg } from '../../../content/shared/figures.ts';
+import { en, fmt, frac, ltr } from '../../../content/shared/format.ts';
 
 const PLACE = ['יחידות', 'עשרות', 'מאות', 'אלפים', 'עשרות האלפים', 'מאות האלפים'];
 
@@ -137,7 +137,7 @@ const geometry: Kind[] = [
   { id: 'sg-angle', topic: 'geometry', level: 1, type: 'mc', make(r) {
     const type = r.int(0, 2), deg = type === 0 ? r.int(20, 75) : type === 1 ? 90 : r.int(105, 160);
     return {
-      text: 'איזו זווית מצוירת כאן?', svg: angleSvg(deg, r.int(0, 11) * 15),
+      text: 'איזו זווית מצוירת כאן?', svg: angleSvg(deg),
       options: ANGLES.map(([html, t]) => ({ html, ok: t === type })),
       hints: ['השווי לפינה של דף. זאת זווית ישרה.', 'קטנה מפינה של דף: חדה. גדולה ממנה: קהה.',
         type === 1 ? 'הריבוע הקטן בפינה הוא סימן מיוחד. של איזו זווית?' : `הזווית הזאת ${type === 0 ? 'קטנה' : 'גדולה'} מפינה של דף.`],

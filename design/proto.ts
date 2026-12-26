@@ -6,7 +6,7 @@
 import '../src/ui/tokens.css';
 import '../src/ui/base.css';
 import '../src/ui/app.css';
-import { sampleTest } from '../content/shared/sample/test.ts';
+import { sampleTest } from '../tests/fixtures/sample/test.ts';
 import { frac, ltr } from '../content/shared/format.ts';
 import { grade } from '../src/engine/grade.ts';
 import { build } from '../src/engine/question.ts';

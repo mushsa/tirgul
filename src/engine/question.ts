@@ -1,16 +1,22 @@
 import { hashSeed, makeRng } from './rng.ts';
-import type { Item, Kind, Level, Question } from './types.ts';
+import { autoLtr, plainText } from './text.ts';
+import type { Hints, Item, Kind, Level, Question } from './types.ts';
 
 export const LEVEL_POINTS: Record<Level, number> = { 1: 3, 2: 4, 3: 5 };
 
 /** Build the concrete question for a kind and a seed. Deterministic. */
 export function build(kind: Kind, seed: string): Question {
-  const made = kind.make(makeRng(`${seed}:${kind.id}`));
+  const raw = kind.make(makeRng(`${seed}:${kind.id}`));
+  const made = {
+    ...raw, text: autoLtr(raw.text), hints: raw.hints.map(autoLtr) as unknown as Hints, solution: autoLtr(raw.solution),
+    ...(raw.fallback ? { fallback: autoLtr(raw.fallback) } : {}),
+    ...('options' in raw ? { options: raw.options.map((o) => ({ ...o, html: autoLtr(o.html) })) } : {}),
+  };
   const meta = {
     id: kind.id, seed, topic: kind.topic, level: kind.level, type: kind.type,
-    points: LEVEL_POINTS[kind.level], notebook: !!kind.notebook,
+    points: LEVEL_POINTS[kind.level], notebook: !!kind.notebook, strict: !!kind.strict,
   };
-  if ('options' in made) {
+  if ('options' in made && made.options) {
     const keyed = made.options.map((o, i) => ({ ...o, key: `o${i}` }));
     return { ...meta, ...made, options: makeRng(`${seed}:shuffle:${kind.id}`).shuffle(keyed) } as Question;
   }
@@ -20,7 +26,7 @@ export function build(kind: Kind, seed: string): Question {
 function rightAnswer(q: Question): string {
   switch (q.type) {
     case 'mc':
-    case 'multi': return q.options.filter((o) => o.ok).map((o) => o.html).sort().join('~');
+    case 'multi': return q.options.filter((o) => o.ok).map((o) => plainText(o.html)).sort().join('~');
     case 'num': return String(q.answer);
     case 'frac': return q.answer.join('/');
     case 'str': return JSON.stringify(q.accept);
@@ -30,10 +36,10 @@ function rightAnswer(q: Question): string {
 
 /**
  * Two versions are the same question when the child sees or hears the same thing
- * and the right answer is the same. Stored for years, so kept short: 64 bits of hash.
+ * and the right answer is the same. Styling does not count, so a new look keeps the history. Stored for years, so kept short: 64 bits of hash.
  */
 export function signature(q: Question): string {
-  const s = [q.id, q.text, q.listen ?? '', q.svg ?? '', rightAnswer(q)].join('|');
+  const s = [q.id, plainText(q.text), q.listen ?? '', plainText(q.svg ?? ''), rightAnswer(q)].join('|');
   return `${q.id}.${hashSeed(s).toString(36)}${hashSeed(s, 0x9e3779b9).toString(36).padStart(7, '0')}`;
 }
 

@@ -58,7 +58,7 @@ it('when content runs out: shortens first, then reuses the oldest question', () 
     // Kinds 0 and 1 have a single version; the rest have two.
     make: (r: { int(a: number, b: number): number }) => ({ text: `${i < 2 ? 0 : r.int(0, 1)}`, answer: 1, hints: ['a', 'b', 'c'] as const, solution: 'd' }),
   }));
-  const test: TestDef = { id: 'tiny', topics: { t: 't' }, quota: { t: 10 }, kinds };
+  const test: TestDef = { id: 'tiny', pupil: 'g5', subject: 'math', title: 'tiny', minutes: 1, ready: false, topics: { t: 't' }, quota: { t: 10 }, kinds };
   const [first, second, third] = simulate(test, 'same', 3);
   expect([first!.questions.length, first!.repeats]).toEqual([10, 0]);
   expect([second!.questions.length, second!.repeats]).toEqual([MIN_EXAM, 0]);

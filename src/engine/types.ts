@@ -7,14 +7,20 @@ export type Fraction = readonly [numerator: number, denominator: number];
 export interface OptionDef { html: string; ok: boolean }
 export interface Option extends OptionDef { key: string }
 
+/** General, then specific, then almost there. */
+export type Hints = readonly [string, string, string];
+
 interface MadeBase {
   /** Question text, HTML. Every math run must go through ltr() / frac(). */
   text: string;
   svg?: string;
   /** English text to be played aloud. */
   listen?: string;
-  /** General, then specific, then almost there. */
-  hints: readonly [string, string, string];
+  /** English read aloud after answering. */
+  say?: string;
+  /** Shown instead of the sound when the device cannot play it. */
+  fallback?: string;
+  hints: Hints;
   solution: string;
 }
 
@@ -24,8 +30,8 @@ export interface Bodies {
   multi: { options: OptionDef[] };
   num: { answer: number };
   frac: { answer: Fraction };
-  /** Typed English. strict: contractions are not treated as equal to the full form. */
-  str: { accept: string[]; strict?: boolean };
+  /** Typed English. */
+  str: { accept: readonly string[] };
   /** Free writing. Never graded automatically: a parent reads it. */
   text: { model: string };
 }
@@ -40,13 +46,15 @@ export type Kind = {
     type: T;
     /** Needs paper to solve. */
     notebook?: boolean;
+    /** Typed English: a contraction is not accepted for the full form, or the other way round. */
+    strict?: boolean;
     /** Reason this kind is allowed fewer than 30 versions. */
     small?: string;
     make(r: Rng): MadeBase & Bodies[T];
   };
 }[QuestionType];
 
-interface QuestionMeta { id: string; seed: string; topic: string; level: Level; points: number; notebook: boolean }
+interface QuestionMeta { id: string; seed: string; topic: string; level: Level; points: number; notebook: boolean; strict: boolean }
 type Built<B> = B extends { options: OptionDef[] } ? { options: Option[] } : B;
 export type Question = {
   [T in QuestionType]: QuestionMeta & MadeBase & { type: T } & Built<Bodies[T]>;
@@ -57,9 +65,21 @@ export type Answer = string | string[] | { n: string; d: string } | null | undef
 /** One question of an exam: the kind and the seed that rebuilds it. */
 export interface Item { id: string; seed: string }
 
+export type Pupil = 'g5' | 'g3';
+export type Subject = 'math' | 'english';
+
 /** A school test: which kinds it draws on and how many questions per topic. */
 export interface TestDef {
   id: string;
+  pupil: Pupil;
+  subject: Subject;
+  title: string;
+  /** Day of the school test, YYYY-MM-DD, once known. */
+  date?: string;
+  /** About how long a full exam takes. */
+  minutes: number;
+  /** Good to show to the girls. The checks then demand 15 full exams per level with nothing repeated. */
+  ready: boolean;
   topics: Record<string, string>;
   quota: Record<string, number>;
   kinds: Kind[];
