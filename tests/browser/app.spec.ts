@@ -126,6 +126,53 @@ for (const pupil of ['g3', 'g5'] as const) {
   });
 }
 
+for (const pupil of ['g3', 'g5'] as const) {
+  test(`${pupil}: the map of skills fills in, and each way to practise works`, async ({ page }) => {
+    const round = async () => (await stored(page, pupil)).rounds.math!;
+    const play = async (wrong: number[] = []) => {
+      const n = (await round()).items.length;
+      for (let i = 0; i < n; i++) {
+        await reply(page, question(pupil, (await round()).items[i]!), !wrong.includes(i));
+        await button(page, 'בדיקה').click();
+        await button(page, /הלאה/).click();
+      }
+    };
+    await page.clock.install({ time: new Date('2026-12-28T10:00:00+02:00') });
+    await enter(page, pupil);
+    await button(page, 'המפה שלי').click();
+    const line = page.locator('[data-act=skill]').first();
+    await expect(line.locator('.stars .on')).toHaveCount(0);
+    await expect(page.locator('.btn.primary')).toHaveCount(0); // nothing to strengthen yet
+    await line.click(); // the second tap from home: a question
+    await expect(page.locator('.qtext')).toBeVisible();
+    const id = (await round()).skills[0]!;
+    await play();
+    expect(new Set((await round()).skills)).toEqual(new Set([id]));
+    await expect(page.locator('.grew li')).toHaveCount(1);
+    await button(page, 'למפה שלי').click();
+    await expect(line.locator('.stars .on')).toHaveCount(1);
+
+    await page.locator('[data-act=topic]').first().click();
+    await play([0]);
+    await button(page, 'למפה שלי').click();
+    await expect(page.locator('.skill small').first()).toHaveText('כדאי לרענן');
+    await page.clock.setFixedTime(new Date('2026-12-29T10:00:00+02:00'));
+    await page.reload();
+    await button(page, /לחזק/).click();
+    await expect(page.locator('.qtext')).toBeVisible();
+    expect((await round()).plan).toEqual({ mode: 'weak' });
+
+    await page.goto(APP);
+    const before = JSON.stringify((await stored(page, pupil)).skills);
+    await button(page, /חימום/).click();
+    expect((await round()).items).toHaveLength(8);
+    await play([1]);
+    await expect(page.locator('h1')).toHaveText('התחממת!');
+    const after = await stored(page, pupil);
+    expect([JSON.stringify(after.skills), after.days]).toEqual([before, ['2026-12-28', '2026-12-29']]);
+  });
+}
+
 test('a new exam asks before closing an open one', async ({ page }) => {
   await enter(page, 'g3');
   await button(page, /מבחן חדש/).click();
@@ -182,6 +229,11 @@ async function second(browser: Browser) { const c = await browser.newContext({ l
 test('moving progress to another device, as a file and as text', async ({ page, browser }) => {
   await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }); });
   await enter(page, 'g3', NAME);
+  await button(page, 'המפה שלי').click();
+  await page.locator('[data-act=skill]').first().click();
+  await reply(page, question('g3', (await stored(page, 'g3')).rounds.math!.items[0]!));
+  await button(page, 'בדיקה').click();
+  await page.goto(APP);
   await button(page, /מבחן חדש/).click();
   await page.goto(`${APP}#/move`);
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('[data-act=send]').click()]);
@@ -200,6 +252,8 @@ test('moving progress to another device, as a file and as text', async ({ page, 
     }
     await expect(button(there, /להמשיך את המבחן/)).toBeVisible();
     await expect(there.locator('h1')).not.toContainText(NAME);
+    await button(there, 'המפה שלי').click();
+    await expect(there.locator('.stars .on')).toHaveCount(1);
     await there.context().close();
   }
 });
@@ -274,7 +328,7 @@ for (const [device, width, height] of [['phone', 375, 664], ['ipad', 820, 1180]]
       await page.goto(`${APP}#/practice`); await look('practice');
       for (let h = 0; h < 3; h++) await button(page, /רמז/).click();
       await look('practice hints'); await button(page, 'תראו לי').click(); await look('practice answer');
-      for (const s of ['past', 'move', 'me']) { await page.goto(`${APP}#/${s}`); await look(s); }
+      for (const s of ['map', 'past', 'move', 'me']) { await page.goto(`${APP}#/${s}`); await look(s); }
       await page.goto(APP); await button(page, 'אנגלית').click(); await look('english');
       expect(bad).toEqual([]);
     });

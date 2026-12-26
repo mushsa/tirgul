@@ -93,6 +93,6 @@ export function startRedo(p: Progress, from: Attempt, kinds: Kind[], id: string,
 
 /** Every kind a pupil may have met in a subject, over all tests. */
 export function bankOf(tests: TestDef[], pupil: Pupil, subject: Subject): Kind[] {
-  const all = new Map(tests.filter((t) => t.pupil === pupil && t.subject === subject).flatMap((t) => t.kinds).map((k) => [k.id, k]));
+  const all = new Map(tests.filter((t) => t.pupil === pupil && t.subject === subject).flatMap((t) => [...t.kinds, ...(t.basics ?? [])]).map((k) => [k.id, k]));
   return [...all.values()];
 }

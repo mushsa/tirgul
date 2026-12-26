@@ -1,4 +1,5 @@
 import { build, signature } from './question.ts';
+import { plainText } from './text.ts';
 import type { ExamLevel, Item, Kind, Level, TestDef } from './types.ts';
 
 /** Everything this pupil already got in this subject, on this device. Times only need to increase. */
@@ -35,11 +36,12 @@ const TRIES = 60;
 
 export interface Version { seed: string; /** -1 when never seen */ age: number }
 
-export function findVersion(kind: Kind, seen: History['seen'], random: () => number): Version {
+export function findVersion(kind: Kind, seen: History['seen'], random: () => number, only?: RegExp): Version {
   let oldest: Version | null = null;
-  for (let t = 0; t < TRIES; t++) {
-    const seed = Math.floor(random() * 2 ** 48).toString(36);
-    const age = seen.get(signature(build(kind, seed)));
+  for (let t = 0; t < TRIES || !oldest; t++) {
+    const seed = Math.floor(random() * 2 ** 48).toString(36), q = build(kind, seed);
+    if (only && !only.test(plainText(q.text))) { if (t > 100 * TRIES) throw new Error(`${kind.id}: nothing matches ${only}`); continue; }
+    const age = seen.get(signature(q));
     if (age === undefined) return { seed, age: -1 };
     if (!oldest || age < oldest.age) oldest = { seed, age };
   }

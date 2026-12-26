@@ -68,6 +68,20 @@ export interface Item { id: string; seed: string }
 export type Pupil = 'g5' | 'g3';
 export type Subject = 'math' | 'english';
 
+/** One thing to know by heart, practised in the head. Shown on the map of skills. */
+export interface Skill {
+  /** Kept in the saved progress: never change it once published. */
+  id: string;
+  topic: string;
+  title: string;
+  /** Question kinds that practise it, none of them needing a notebook. Taken from the exam kinds and from the basics. */
+  kinds: string[];
+  /** Kinds shared by two skills: only the questions whose plain text matches belong to this one. */
+  only?: Record<string, RegExp>;
+  /** Those of them that take a few seconds, for the warm-up. */
+  quick?: string[];
+}
+
 /** A school test: which kinds it draws on and how many questions per topic. */
 export interface TestDef {
   id: string;
@@ -88,4 +102,9 @@ export interface TestDef {
   /** The sticker each topic earns, by its name in src/ui/art.ts. */
   stickers?: Record<string, string>;
   kinds: Kind[];
+  /** Kinds for quick practice only: they never appear in an exam. */
+  basics?: Kind[];
+  /** Same meaning as stage, for the basics. */
+  basicsStage?: 'ready' | 'review';
+  skills?: Skill[];
 }

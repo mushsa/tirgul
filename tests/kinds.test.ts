@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { allTests } from '../content/index.ts';
 import { grade, perfectAnswer } from '../src/engine/grade.ts';
 import { build, signature } from '../src/engine/question.ts';
-import type { Question } from '../src/engine/types.ts';
+import { plainText } from '../src/engine/text.ts';
+import type { Kind, Question } from '../src/engine/types.ts';
 
 const SEEDS = 3000;
 const MIN_VERSIONS = 30;
@@ -35,13 +36,63 @@ export function problems(q: Question): string[] {
   return bad;
 }
 
+/** The exercise itself, so that the same one worded differently by two kinds is still found. */
+function exercise(q: Question): string {
+  const text = plainText(q.text), run = text.match(/[\d_(][\d_,./() ]*(?:[+−×:<=][\d_,./() ?]+)+/)?.[0];
+  return run ? run.replace(/[\s,]/g, '').replace(/=$/, '') : `${text}|${plainText(q.svg ?? '')}`;
+}
+
+for (const test of allTests.filter((t) => t.skills)) {
+  const basics = test.basics ?? [], kinds = [...test.kinds, ...basics];
+  describe(`basics of ${test.id}`, () => {
+    it('every skill has kinds without a notebook, and every basic kind belongs to a skill', () => {
+      const byId = new Map(kinds.map((k) => [k.id, k])), skills = test.skills!;
+      expect(new Set(skills.map((s) => s.id)).size).toBe(skills.length);
+      expect(new Set(skills.map((s) => s.topic))).toEqual(new Set(Object.keys(test.topics)));
+      for (const s of skills) {
+        expect(s.kinds.length, s.id).toBeGreaterThan(1);
+        for (const id of s.kinds) {
+          const k = byId.get(id);
+          expect(k, `${s.id}: ${id}`).toBeDefined();
+          expect([k!.topic, !!k!.notebook, k!.type === 'text'], `${s.id}: ${id}`).toEqual([s.topic, false, false]);
+        }
+        expect(s.quick?.filter((id) => !s.kinds.includes(id)) ?? []).toEqual([]);
+        expect(Object.keys(s.only ?? {}).filter((id) => !s.kinds.includes(id))).toEqual([]);
+      }
+      expect(basics.filter((k) => !skills.some((s) => s.kinds.includes(k.id))).map((k) => k.id)).toEqual([]);
+    });
+    it('a basic kind never gives an exercise that another kind gives too', () => {
+      const from = new Map<string, string>(), twice = new Map<string, string>();
+      for (const k of [...test.kinds.filter((x) => !x.notebook), ...basics]) {
+        for (let i = 0; i < 1500; i++) {
+          const e = exercise(build(k, `s${i}`)), first = from.get(e);
+          if (first === undefined) from.set(e, k.id);
+          else if (first !== k.id && basics.includes(k)) twice.set(`${first} and ${k.id}`, e);
+        }
+      }
+      expect(Object.fromEntries(twice)).toEqual({});
+    });
+    it('basics stay small enough for the head', () => {
+      // Most digits a number may have, zeros at its end not counted. Place value and rounding are about long numbers.
+      const LONG: Record<string, number> = { q5rnd: 4, q5x10: 3, q5d10: 3, q5hlf: 3, q5qud: 3 };
+      const limit = (k: Kind) => LONG[k.id] ?? (k.topic === 'tens' || k.topic === 'compare' ? 4 : 2);
+      for (const k of basics) for (let i = 0; i < 500; i++) {
+        const q = build(k, `s${i}`), nums = plainText(q.text).replace(/,(?=\d{3})/g, '').match(/\d+/g) ?? [];
+        const hard = nums.filter((n) => n.replace(/0+$/, '').length > limit(k));
+        expect(hard, `${k.id}: ${q.text}`).toEqual([]);
+      }
+    });
+  });
+}
+
 for (const test of allTests) {
+  const all = [...test.kinds, ...(test.basics ?? [])];
   describe(`kinds of ${test.id}`, () => {
     it('have unique ids and known topics', () => {
-      expect(new Set(test.kinds.map((k) => k.id)).size).toBe(test.kinds.length);
-      expect(test.kinds.filter((k) => !test.topics[k.topic]).map((k) => k.id)).toEqual([]);
+      expect(new Set(all.map((k) => k.id)).size).toBe(all.length);
+      expect(all.filter((k) => !test.topics[k.topic]).map((k) => k.id)).toEqual([]);
     });
-    it.each(test.kinds.map((k) => [k.id, k] as const))('%s', (_id, kind) => {
+    it.each(all.map((k) => [k.id, k] as const))('%s', (_id, kind) => {
       const versions = new Set<string>(), found = new Map<string, string>();
       for (let i = 0; i < SEEDS; i++) {
         const q = build(kind, `s${i}`);

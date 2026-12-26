@@ -7,7 +7,7 @@ import type { Question } from '../src/engine/types.ts';
 import { questionHtml } from '../src/ui/question-view.ts';
 
 const params = new URLSearchParams(location.search);
-const state = { test: params.get('test') ?? allTests[0]!.id, topic: params.get('topic') ?? '', id: params.get('id') ?? '', seed: Number(params.get('seed') ?? 1) };
+const state = { test: params.get('test') ?? allTests[0]!.id, topic: params.get('topic') ?? '', id: params.get('id') ?? '', seed: Number(params.get('seed') ?? 1), skill: params.get('skill') ?? '', only: params.get('only') ?? '' };
 const GRADE = { g5: 'כיתה ה', g3: 'כיתה ג' }, SUBJECT = { math: 'מתמטיקה', english: 'אנגלית' };
 const STAGE = { ready: 'מוכן', review: 'מחכה לאישור', short: 'חסרות שאלות' };
 
@@ -25,23 +25,26 @@ function answerHtml(q: Question): string {
 function render(): void {
   const test = allTests.find((t) => t.id === state.test) ?? allTests[0]!;
   const option = (value: string, label: string, now: string) => `<option value="${value}"${value === now ? ' selected' : ''}>${label}</option>`;
-  const kinds = test.kinds.filter((k) => (!state.topic || k.topic === state.topic) && k.id.startsWith(state.id));
+  const inSkill = test.skills?.find((s) => s.id === state.skill)?.kinds, basics = test.basics ?? [];
+  const kinds = [...basics, ...(state.only ? [] : test.kinds)].filter((k) => (!inSkill || inSkill.includes(k.id)) && (!state.topic || k.topic === state.topic) && k.id.startsWith(state.id));
   document.querySelector('#bar')!.innerHTML = `
     <label>מבחן<select data-set="test">${allTests.map((t) => option(t.id, `${GRADE[t.pupil]}, ${SUBJECT[t.subject]} (${STAGE[t.stage]})`, test.id)).join('')}</select></label>
     <label>נושא<select data-set="topic">${option('', 'הכול', state.topic)}${Object.entries(test.topics).map(([id, name]) => option(id, name, state.topic)).join('')}</select></label>
+    ${test.skills ? `<label>מיומנות<select data-set="skill">${option('', 'הכול', state.skill)}${test.skills.map((s) => option(s.id, s.title, state.skill)).join('')}</select></label>
+    <label>סוגים<select data-set="only">${option('', 'הכול', state.only)}${option('new', 'רק חדשים לתרגול', state.only)}</select></label>` : ''}
     <label>קוד שאלה<input data-set="id" dir="ltr" size="6" value="${state.id.replace(/[^\w]/g, '')}"></label>
     <button type="button" id="again">גרסה אחרת</button><span>${kinds.length} סוגים</span>`;
   document.querySelector('#list')!.innerHTML = kinds.map((k) => {
     const q = build(k, `view${state.seed}`);
-    return `<article data-kind="${k.id}"><div class="meta"><b dir="ltr">${k.id}</b><span>${test.topics[k.topic]}</span><span>רמה ${k.level}</span>${k.notebook ? '<span>מחברת</span>' : ''}${q.listen ? '<span>האזנה</span>' : ''}</div>
+    return `<article data-kind="${k.id}"><div class="meta"><b dir="ltr">${k.id}</b><span>${test.topics[k.topic]}</span><span>רמה ${k.level}</span>${k.notebook ? '<span>מחברת</span>' : ''}${basics.includes(k) ? `<span>תרגול בלבד${test.basicsStage === 'review' ? ', מחכה לאישור' : ''}</span>` : ''}${q.listen ? '<span>האזנה</span>' : ''}</div>
       ${questionHtml(q)}${answerHtml(q)}<details><summary>רמזים ופתרון</summary><ol>${q.hints.map((h) => `<li>${h}</li>`).join('')}</ol><p>${q.solution}</p></details></article>`;
   }).join('');
-  history.replaceState(null, '', `?${new URLSearchParams({ test: test.id, topic: state.topic, id: state.id, seed: String(state.seed) })}`);
+  history.replaceState(null, '', `?${new URLSearchParams({ test: test.id, topic: state.topic, id: state.id, seed: String(state.seed), skill: state.skill, only: state.only })}`);
 }
 
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLInputElement, key = el.dataset.set;
-  if (key === 'test') { state.test = el.value; state.topic = ''; } else if (key === 'topic' || key === 'id') state[key] = el.value; else return;
+  if (key === 'test') { state.test = el.value; state.topic = state.skill = ''; } else if (key === 'topic' || key === 'id' || key === 'skill' || key === 'only') state[key] = el.value; else return;
   render();
 });
 document.addEventListener('click', (e) => { if ((e.target as HTMLElement).id === 'again') { state.seed++; render(); } });

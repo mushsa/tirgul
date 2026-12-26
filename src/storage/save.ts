@@ -2,6 +2,7 @@
 import type { Attempt, Progress } from '../engine/attempt.ts';
 import { newHistory, type History } from '../engine/exam.ts';
 import type { Round } from '../engine/round.ts';
+import { mergeSkill, type SkillState } from '../engine/skills.ts';
 import type { Answer, Pupil, Subject } from '../engine/types.ts';
 
 export const VERSION = 1;
@@ -9,12 +10,11 @@ export const SUBJECTS: Subject[] = ['math', 'english'];
 
 /** Results of the old phone practice, by kind. A copy of what the old page holds, replaced on every import. */
 export interface OldPractice { stars: number; kinds: Record<string, { right: number; wrong: number; missed: boolean }> }
-/** How a kind went in quick practice. */
-export interface Practised { right: number; wrong: number; at: number }
 export interface Save extends Progress {
   pupil: Pupil;
   oldPractice: Partial<Record<Subject, OldPractice>>;
-  practice: Record<Subject, Record<string, Practised>>;
+  /** How well she knows each skill, by skill id. */
+  skills: Record<Subject, Record<string, SkillState>>;
   /** The round she is in the middle of. Belongs to this device: not merged. */
   rounds: Partial<Record<Subject, Round>>;
   /** Days with a finished exam or round, YYYY-MM-DD, sorted. */
@@ -25,7 +25,7 @@ export interface Save extends Progress {
 
 export const newSave = (pupil: Pupil): Save => ({
   pupil, history: { math: newHistory(), english: newHistory() }, attempts: [], oldPractice: {},
-  practice: { math: {}, english: {} }, rounds: {}, days: [], earned: {},
+  skills: { math: {}, english: {} }, rounds: {}, days: [], earned: {},
 });
 
 interface StoredHistory { seen: string; kindAt: Record<string, number> }
@@ -83,6 +83,7 @@ const isItem = (i: unknown) => isObject(i) && typeof i.id === 'string' && typeof
 function isRound(x: unknown): x is Round {
   return isObject(x) && typeof x.id === 'string' && typeof x.testId === 'string' && SUBJECTS.includes(x.subject as Subject)
     && Array.isArray(x.items) && x.items.every(isItem) && Array.isArray(x.answers) && x.answers.length === x.items.length && x.answers.every(isAnswer)
+    && isObject(x.plan) && Array.isArray(x.skills) && x.skills.length === x.items.length && Array.isArray(x.back) && Array.isArray(x.grew)
     && isTime(x.at) && isTime(x.right) && typeof x.checked === 'boolean';
 }
 
@@ -110,14 +111,15 @@ export function fromStored(raw: unknown): Save {
   // Small extras: a part that makes no sense is left out, not worth losing the rest for.
   const table = <T>(x: unknown, ok: (v: unknown) => v is T): Record<string, T> =>
     Object.fromEntries(Object.entries(isObject(x) ? x : {}).filter((e): e is [string, T] => ok(e[1])));
-  const isPractised = (v: unknown): v is Practised => isObject(v) && isTime(v.right) && isTime(v.wrong) && isTime(v.at);
-  const practice = isObject(d.practice) ? d.practice : {};
+  const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
+  const isSkill = (v: unknown): v is SkillState => isObject(v) && isTime(v.step) && isTime(v.stars) && (v.day === '' || isDay(v.day)) && isDay(v.due) && typeof v.shaky === 'boolean' && isTime(v.at);
+  const skills = isObject(d.skills) ? d.skills : {};
   return {
     pupil: d.pupil, history: { math: read('math'), english: read('english') }, attempts: d.attempts,
     oldPractice: isObject(d.oldPractice) ? d.oldPractice as Save['oldPractice'] : {},
-    practice: { math: table(practice.math, isPractised), english: table(practice.english, isPractised) },
+    skills: { math: table(skills.math, isSkill), english: table(skills.english, isSkill) },
     rounds: table(d.rounds, isRound),
-    days: Array.isArray(d.days) ? d.days.filter((x): x is string => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x)) : [],
+    days: Array.isArray(d.days) ? d.days.filter(isDay) : [],
     earned: table(d.earned, isTime),
   };
 }
@@ -135,9 +137,9 @@ export function merge(into: Save, from: Save): void {
     later(into.history[s].kindAt, from.history[s].kindAt);
     const practice = from.oldPractice[s];
     if (practice && practice.stars >= (into.oldPractice[s]?.stars ?? 0)) into.oldPractice[s] = practice;
-    for (const [id, p] of Object.entries(from.practice[s])) {
-      const mine = into.practice[s][id];
-      if (!mine || p.right + p.wrong > mine.right + mine.wrong) into.practice[s][id] = { ...p };
+    for (const [id, k] of Object.entries(from.skills[s])) {
+      const mine = into.skills[s][id];
+      into.skills[s][id] = mine ? mergeSkill(mine, k) : { ...k };
     }
   }
   into.days = [...new Set([...into.days, ...from.days])].sort();

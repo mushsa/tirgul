@@ -5,6 +5,7 @@ import { bankOf, openAttempt, score, startExam, startRedo, submit, type Attempt,
 import { buildAll } from '../engine/question.ts';
 import { addDay, award, dayOf } from '../engine/rewards.ts';
 import type { Answer, ExamLevel, Kind, Pupil, Question, Subject, TestDef } from '../engine/types.ts';
+import { canPlay, isOver, practiceKinds, recallMistakes, startRound, type Plan, type Round } from '../engine/round.ts';
 import { mergeLegacy, readLegacy, type LegacyData } from '../storage/legacy.ts';
 import { readMe, writeMe, type Look, type Me } from '../storage/me.ts';
 import type { Save } from '../storage/save.ts';
@@ -87,9 +88,22 @@ export function handIn(id: string): void {
   update((s) => {
     const a = s.attempts.find((x) => x.id === id);
     if (a?.status !== 'open') return;
-    submit(a, bank(a.subject), now);
+    const { marks } = submit(a, bank(a.subject), now);
     addDay(s.days, dayOf(now));
     const test = testOf(a.subject);
+    if (test && a.mode === 'exam') recallMistakes(s.skills[a.subject], test, a.items.filter((_, i) => marks[i] === 'wrong'), now);
     if (test) award(s.earned, s.attempts, test, bank(a.subject), now);
   });
+}
+
+/** The round on this device, also when it has just ended. */
+export function currentRound(): Round | null {
+  const test = testOf(), r = save().rounds[subject];
+  return test && r?.testId === test.id && canPlay(r, practiceKinds(test)) ? r : null;
+}
+/** Goes on with an unfinished round of the same plan, or starts one. */
+export function beginRound(plan: Plan): Round {
+  const old = currentRound(), now = Date.now();
+  if (old && !isOver(old) && JSON.stringify(old.plan) === JSON.stringify(plan)) return old;
+  return update((s) => (s.rounds[subject] = startRound(s.history[subject], s.skills[subject], testOf()!, plan, newId(now), now)));
 }

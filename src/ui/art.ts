@@ -61,6 +61,7 @@ export const icon = {
   fix: line('<path d="M4 20l1-4L16 5a2.1 2.1 0 0 1 3 3L8 19zM14 7l3 3"/>'),
   pencil: line('<path d="M4 20l1-4L16 5a2.1 2.1 0 0 1 3 3L8 19z"/>', 18),
   list: line('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
+  map: line('<path d="M3.5 6.5L9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5L3.5 20zM9 4v13.5M15 6.5V20"/>'),
   move: line('<path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/>'),
   flash: line('<path d="M13 3L5 13.5h6L10 21l9-11h-6z"/>'),
   paper: line('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>', 30),

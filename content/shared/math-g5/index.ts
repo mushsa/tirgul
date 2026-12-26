@@ -12,3 +12,4 @@ export const numbers = [...numbersWorkbook, ...numbersMidyear, ...numbersBase];
 export const fractions = [...fractionsWorkbook, ...fractionsMidyear, ...fractionsBase];
 export const geometry = [...geometryMidyear, ...geometryBase];
 export const data = dataMidyear;
+export { basicsG5, skillsG5 } from './basics.ts';

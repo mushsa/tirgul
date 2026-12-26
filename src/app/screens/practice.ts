@@ -1,45 +1,41 @@
 import { grade } from '../../engine/grade.ts';
 import { build } from '../../engine/question.ts';
 import { addDay, dayOf } from '../../engine/rewards.ts';
-import { canPlay, check, isOver, isReturn, ROUND, startRound, type Round } from '../../engine/round.ts';
+import { check, isOver, isReturn, practiceKinds, type Round } from '../../engine/round.ts';
 import type { Answer } from '../../engine/types.ts';
 import { answerHtml, press, rightHtml, type Part } from '../../ui/answer-view.ts';
 import { icon, starFriend } from '../../ui/art.ts';
 import { questionHtml } from '../../ui/question-view.ts';
 import { go, render, type Screen } from '../router.ts';
-import { newId, save, subject, testOf, topicName, update } from '../state.ts';
-import { topbar } from './parts.ts';
+import { beginRound, currentRound, save, subject, testOf, topicName, update } from '../state.ts';
+import { stars, topbar } from './parts.ts';
 
 /** The answer being typed. Not stored: after leaving, the same question waits, empty. */
 let draft: { key: string; answer: Answer; part: Part; hints: number } = { key: '', answer: null, part: 'n', hints: 0 };
 
 export function practice(): Screen | null {
   const test = testOf();
-  if (!test) return null;
-  const begin = () => update((s): Round => { const now = Date.now(); return (s.rounds[subject] = startRound(s.history[subject], test, newId(now), now)); });
-  const kept = save().rounds[subject];
-  const r = kept?.testId === test.id && canPlay(kept, test.kinds) ? kept : begin();
+  if (!test?.skills) return null;
+  const r = currentRound() ?? beginRound({ mode: 'mixed' }), warm = r.plan.mode === 'warmup';
   const change = (f: (round: Round, s: ReturnType<typeof save>) => void) => { update((s) => { const x = s.rounds[subject]; if (x?.id === r.id) f(x, s); }); render(); };
 
   if (isOver(r)) {
+    const all = r.right === r.items.length, grew = test.skills.filter((k) => r.grew.includes(k.id));
+    const words = warm ? 'הראש ער, אפשר להתחיל.' : all ? `כל ה-${r.items.length} נכונות.` : r.right === 0 ? 'התחלה טובה. הרעיונות האלה יחזרו בשאלות חדשות.' : `${r.right} מתוך ${r.items.length} נכונות. כל הכבוד על ההתמדה.`;
     return {
-      html: `<main class="screen finish"><div class="grow"></div>${starFriend('happy', 130)}<h1>סיבוב שלם!</h1><p>${r.right === ROUND ? 'כל החמש נכונות.' : r.right === 0 ? 'התחלה טובה. הרעיונות האלה יחזרו בשאלות חדשות.' : `${r.right} מתוך ${r.items.length} נכונות. כל הכבוד על ההתמדה.`}</p><div class="grow"></div>
-        <div class="actions"><button class="btn primary" data-act="again">עוד סיבוב</button><button class="btn quiet" data-act="home">חזרה הביתה</button></div></main>`,
-      on: { again: () => { begin(); render(); }, home: () => { update((s) => { delete s.rounds[subject]; }); go(''); } },
+      html: `<main class="screen finish"><div class="grow"></div>${starFriend('happy', 130)}<h1>${warm ? 'התחממת!' : 'סיבוב שלם!'}</h1><p>${words}</p>
+        ${grew.length ? `<section class="card grew"><h2>${grew.length === 1 ? 'כוכב חדש במפה' : 'כוכבים חדשים במפה'}</h2><ul>${grew.map((k) => `<li>${k.title}${stars(save().skills[subject][k.id]?.stars ?? 0)}</li>`).join('')}</ul></section>` : ''}<div class="grow"></div>
+        <div class="actions"><button class="btn primary" data-act="again">${warm ? 'לתרגול מהיר' : 'עוד סיבוב'}</button>${warm ? '' : '<button class="btn quiet" data-act="map">למפה שלי</button>'}<button class="btn quiet" data-act="home">חזרה הביתה</button></div></main>`,
+      on: { again: () => { beginRound(warm ? { mode: 'mixed' } : r.plan); render(); }, map: () => { go('map'); }, home: () => { go(''); } },
     };
   }
 
-  const item = r.items[r.at]!, kind = test.kinds.find((k) => k.id === item.id)!, q = build(kind, item.seed), key = `${r.id}/${r.at}`;
+  const item = r.items[r.at]!, kind = practiceKinds(test).find((k) => k.id === item.id)!, q = build(kind, item.seed), key = `${r.id}/${r.at}`;
   if (draft.key !== key) draft = { key, answer: null, part: 'n', hints: 0 };
   const d = draft, given = r.checked ? r.answers[r.at] : d.answer, g = grade(q, given);
-  const finish = (answer: Answer) => change((x, s) => {
-    const now = Date.now(), right = check(x, answer, s.history[subject], test.kinds, now);
-    const p = (s.practice[subject][kind.id] ??= { right: 0, wrong: 0, at: now });
-    if (right) p.right++; else p.wrong++;
-    p.at = now;
-  });
+  const finish = (answer: Answer) => { change((x, s) => { check(x, answer, d.hints, s.history[subject], s.skills[subject], test, Date.now()); }); };
   const said = 'options' in q || g.correct ? '' : `<p><b>התשובה:</b> ${rightHtml(q)}</p>`;
-  const again = r.checked && !g.correct && r.items.slice(r.at + 1).some((i) => i.id === item.id) ? '<p>עוד מעט ננסה שוב, בשאלה חדשה.</p>' : '';
+  const again = r.checked && !g.correct && r.back.some((i) => i > r.at && r.items[i]!.id === item.id) ? '<p>עוד מעט ננסה שוב, בשאלה חדשה.</p>' : '';
   return {
     html: `<main class="screen">${topbar(r.items.length, r.at)}
       ${!r.checked && isReturn(r, r.at) ? '<p class="note">עוד ניסיון, בשאלה חדשה</p>' : ''}

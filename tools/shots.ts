@@ -20,10 +20,11 @@ function example(pupil: Pupil, running: boolean) {
     save.days.push(dayOf(now));
     award(save.earned, save.attempts, test, kinds, now);
   }
+  for (const [i, s] of (test.skills ?? []).entries()) if (i % 5 !== 4) save.skills.math[s.id] = { step: i % 4, stars: i % 4, day: dayOf(Date.now() - day), due: dayOf(Date.now() + (i % 3 ? day : 0)), shaky: i % 7 === 3, at: 1 };
   if (running) { const a = startExam(save, test, 'same', 'run', Date.now()); a.answers = buildAll(kinds, a.items).map((q, n) => (n < 9 ? perfectAnswer(q) : null)); }
   return JSON.stringify(toStored(save));
 }
-const SCREENS = ['', 'me', 'exam/4', 'handin', 'end/x1', 'mistakes/x1/0', 'mistakes/x1/2', 'practice', 'past', 'move'];
+const SCREENS = ['', 'me', 'exam/4', 'handin', 'end/x1', 'mistakes/x1/0', 'mistakes/x1/2', 'practice', 'map', 'past', 'move'];
 const browser = await webkit.launch();
 await Promise.all(([['phone', 390, 664], ['ipad', 820, 1100]] as const).flatMap(([device, width, height]) => (['light', 'dark'] as const).map(async (colorScheme) => {
   const pupil: Pupil = device === 'phone' ? 'g5' : 'g3', context = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: true }), page = await context.newPage();

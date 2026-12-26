@@ -9,6 +9,8 @@ export const dayOf = (time: number): string => DAY.format(time);
 const number = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 export const daysBetween = (from: string, to: string): number => number(to) - number(from);
 
+export const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
 export function addDay(days: string[], day: string): void {
   if (!days.includes(day)) { days.push(day); days.sort(); }
 }

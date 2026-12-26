@@ -5,9 +5,12 @@ import { bankOf, startExam, submit } from '../src/engine/attempt.ts';
 import { newHistory } from '../src/engine/exam.ts';
 import { perfectAnswer } from '../src/engine/grade.ts';
 import { build, buildAll, signature } from '../src/engine/question.ts';
+import { plainText } from '../src/engine/text.ts';
 import { award, dayOf, daysBetween, streak } from '../src/engine/rewards.ts';
 import { makeRng } from '../src/engine/rng.ts';
-import { check, forPractice, isReturn, ROUND, startRound } from '../src/engine/round.ts';
+import { check, dueSkills, isReturn, practiceKinds, recallMistakes, ROUND, startRound, WARMUP, type Plan, type States } from '../src/engine/round.ts';
+import { isDue, practised } from '../src/engine/skills.ts';
+import type { Item, TestDef } from '../src/engine/types.ts';
 import { fromStored, merge, newSave, toStored, type Save } from '../src/storage/save.ts';
 import { mergeLegacy } from '../src/storage/legacy.ts';
 import { ME_KEY, readMe, writeMe } from '../src/storage/me.ts';
@@ -16,7 +19,7 @@ import { STICKERS } from '../src/ui/art.ts';
 
 const ready = allTests.filter((t) => t.stage === 'ready');
 const g3 = ready.find((t) => t.id === 'g3-math')!, g5 = ready.find((t) => t.pupil === 'g5')!;
-const sig = (t: typeof g3, i: { id: string; seed: string }) => signature(build(t.kinds.find((k) => k.id === i.id)!, i.seed));
+const sig = (t: TestDef, i: Item) => signature(build(practiceKinds(t).find((k) => k.id === i.id)!, i.seed));
 
 describe.each(ready)('$id: practice', (test) => {
   it('exams and rounds in turn never ask the same thing twice, and rounds need no notebook', () => {
@@ -25,13 +28,12 @@ describe.each(ready)('$id: practice', (test) => {
     let now = 1;
     for (let e = 0; e < 12; e++) {
       for (let n = 0; n < 5; n++) {
-        const r = startRound(save.history.math, test, 'r', now++, random);
+        const r = startRound(save.history.math, save.skills.math, test, { mode: 'mixed' }, 'r', now++, random);
         expect(r.items).toHaveLength(ROUND);
-        const allowed = new Set(forPractice(test).map((k) => k.id));
-        expect(r.items.every((i) => allowed.has(i.id))).toBe(true);
+        expect(r.items.filter((i) => practiceKinds(test).find((k) => k.id === i.id)!.notebook)).toEqual([]);
         add(r.items);
         const before = r.items.slice();
-        check(r, 'nonsense', save.history.math, test.kinds, now++, random);
+        check(r, 'nonsense', 0, save.history.math, save.skills.math, test, now++, random);
         add(r.items.filter((i) => !before.includes(i)));
       }
       add(startExam(save, test, e % 2 ? 'hard' : 'same', `e${e}`, now++, random).items);
@@ -45,31 +47,104 @@ describe.each(ready)('$id: practice', (test) => {
 });
 
 describe('a round', () => {
-  const start = (salt = 'a') => { const h = newHistory(), random = makeRng(salt).next; return { h, random, r: startRound(h, g5, 'r', 1, random) }; };
+  const start = (salt = 'a', plan: Plan = { mode: 'mixed' }) => { const h = newHistory(), st: States = {}, random = makeRng(salt).next; return { h, st, random, r: startRound(h, st, g5, plan, 'r', 1, random) }; };
   it('mixes topics', () => {
     for (let i = 0; i < 20; i++) {
-      const topics = start(`t${i}`).r.items.map((x) => g5.kinds.find((k) => k.id === x.id)!.topic);
+      const topics = start(`t${i}`).r.items.map((x) => practiceKinds(g5).find((k) => k.id === x.id)!.topic);
       expect(Math.max(...topics.map((t) => topics.filter((x) => x === t).length))).toBeLessThanOrEqual(2);
     }
   });
   it('a mistake brings the idea back once, later and with new numbers', () => {
-    const { r, h, random } = start();
+    const { r, h, st, random } = start();
     const first = r.items[0]!;
-    expect(check(r, 'nonsense', h, g5.kinds, 2, random)).toBe(false);
+    expect(check(r, 'nonsense', 0, h, st, g5, 2, random)).toBe(false);
     expect(r.items).toHaveLength(ROUND);
     expect(r.items[4]!.id).toBe(first.id);
     expect(sig(g5, r.items[4]!)).not.toBe(sig(g5, first));
     expect(isReturn(r, 4)).toBe(true);
-    r.at = 1; check(r, 'nonsense', h, g5.kinds, 3, random);
+    r.at = 1; check(r, 'nonsense', 0, h, st, g5, 3, random);
     expect([r.items[4]!.id, r.items[3]!.id]).toEqual([first.id, r.items[1]!.id]);
     const rest = JSON.stringify(r.items);
-    r.at = 4; check(r, 'nonsense', h, g5.kinds, 4, random);
+    r.at = 4; check(r, 'nonsense', 0, h, st, g5, 4, random);
     expect(JSON.stringify(r.items)).toBe(rest);
   });
   it('a right answer changes nothing in the round', () => {
-    const { r, h, random } = start(), before = JSON.stringify(r.items), q = build(g5.kinds.find((k) => k.id === r.items[0]!.id)!, r.items[0]!.seed);
-    expect(check(r, perfectAnswer(q), h, g5.kinds, 2, random)).toBe(true);
+    const { r, h, st, random } = start(), before = JSON.stringify(r.items), q = build(practiceKinds(g5).find((k) => k.id === r.items[0]!.id)!, r.items[0]!.seed);
+    expect(check(r, perfectAnswer(q), 0, h, st, g5, 2, random)).toBe(true);
     expect([JSON.stringify(r.items), r.right]).toEqual([before, 1]);
+  });
+});
+
+describe('the map of skills', () => {
+  const day = (n: number) => Date.parse('2026-12-01T10:00:00Z') + n * 86_400_000, D = (n: number) => dayOf(day(n));
+  it('one star a day, further and further apart; a hint adds nothing', () => {
+    let s = practised(undefined, 'right', D(0), 1);
+    expect([s.stars, s.due]).toEqual([1, D(1)]);
+    s = practised(s, 'right', D(0), 2);
+    expect([s.stars, s.due]).toEqual([1, D(1)]);
+    s = practised(s, 'helped', D(1), 3);
+    expect([s.stars, isDue(s, D(1))]).toEqual([1, true]);
+    s = practised(s, 'right', D(1), 4); expect([s.stars, s.due]).toEqual([2, D(4)]);
+    s = practised(s, 'right', D(4), 5); expect([s.stars, s.due]).toEqual([3, D(11)]);
+    s = practised(s, 'right', D(11), 6); expect([s.stars, s.due]).toEqual([3, D(32)]);
+  });
+  it('a mistake brings it back at once and takes no star', () => {
+    let s = practised(practised(undefined, 'right', D(0), 1), 'right', D(1), 2);
+    s = practised(s, 'missed', D(4), 3);
+    expect([s.stars, s.step, s.shaky, isDue(s, D(4))]).toEqual([2, 1, true, true]);
+    s = practised(s, 'right', D(4), 4);
+    expect([s.stars, s.step, s.shaky, s.due]).toEqual([2, 1, true, D(5)]);
+    s = practised(s, 'right', D(5), 5);
+    expect([s.stars, s.step, s.shaky]).toEqual([2, 2, false]);
+  });
+  it('a mistake in an exam makes its skill due, and stars stay', () => {
+    const st: States = { doubles: practised(undefined, 'right', D(0), 1), tables34: practised(undefined, 'right', D(0), 1) };
+    const kind = g3.kinds.find((k) => k.id === 'k1')!, seed = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].find((x) => /\b[34]\b/.test(build(kind, x).text))!;
+    recallMistakes(st, g3, [{ id: 'k1', seed }], day(0));
+    expect(dueSkills(g3, st, D(0)).map((s) => s.id)).toEqual(['tables34']);
+    expect(st.tables34!.stars).toBe(1);
+  });
+  it('each way to practise asks what it says', () => {
+    for (const test of [g3, g5]) {
+      const kinds = practiceKinds(test), random = makeRng('plans').next, st: States = {};
+      const run = (plan: Plan) => startRound(newHistory(), st, test, plan, 'r', day(0), random);
+      for (const s of test.skills!) {
+        const r = run({ mode: 'skill', id: s.id });
+        expect(new Set(r.skills)).toEqual(new Set([s.id]));
+        expect(new Set(r.items.map((i) => sig(test, i))).size).toBe(ROUND);
+        for (const i of r.items) if (s.only?.[i.id]) expect(plainText(build(kinds.find((k) => k.id === i.id)!, i.seed).text)).toMatch(s.only[i.id]!);
+      }
+      for (const t of Object.keys(test.topics)) expect(run({ mode: 'topic', id: t }).skills.every((id) => test.skills!.find((s) => s.id === id)!.topic === t)).toBe(true);
+      const w = run({ mode: 'warmup' });
+      expect(w.items).toHaveLength(WARMUP);
+      expect(w.items.every((i, n) => test.skills!.find((s) => s.id === w.skills[n])!.quick!.includes(i.id))).toBe(true);
+      check(w, 'nonsense', 0, newHistory(), st, test, day(0), random);
+      expect(st).toEqual({});
+      const weak = test.skills![2]!.id;
+      st[weak] = practised(undefined, 'missed', D(0), 1);
+      expect(new Set(run({ mode: 'weak' }).skills)).toEqual(new Set([weak]));
+    }
+  });
+  it.each([g3, g5])('$id: sixty days', (test) => {
+    const h = newHistory(), st: States = {}, random = makeRng(`sixty:${test.id}`).next, kinds = practiceKinds(test), WEAK = test.skills![1]!.id;
+    const asked: Record<string, number> = {}, late: Record<string, number> = {}, seen = new Set<string>(), again: string[] = [];
+    for (let d = 0; d < 60; d++) for (let n = 0; n < 2; n++) {
+      const r = startRound(h, st, test, { mode: 'mixed' }, 'r', day(d) + n, random);
+      for (; r.at < r.items.length; r.at++) {
+        const item = r.items[r.at]!, skill = r.skills[r.at]!, s = sig(test, item);
+        if (seen.has(s)) again.push(`day ${d} ${skill} ${item.id}`);
+        seen.add(s);
+        asked[skill] = (asked[skill] ?? 0) + 1;
+        if (d >= 40) late[skill] = (late[skill] ?? 0) + 1;
+        const right = random() < (skill === WEAK ? 0.4 : 0.95);
+        check(r, right ? perfectAnswer(build(kinds.find((k) => k.id === item.id)!, item.seed)) : 'nonsense', 0, h, st, test, day(d) + n, random);
+      }
+    }
+    const others = test.skills!.filter((s) => s.id !== WEAK).map((s) => asked[s.id] ?? 0), mean = others.reduce((a, b) => a + b) / others.length;
+    console.log(test.id, 'weak', asked[WEAK], 'others', Math.min(...others), '-', Math.max(...others), 'stars', test.skills!.map((s) => st[s.id]?.stars).join(''), 'again', again.length, again.slice(0, 6), 'late', JSON.stringify(late));
+    expect(asked[WEAK]!).toBeGreaterThan(1.5 * mean);
+    expect(Math.min(...others)).toBeGreaterThan(5);
+    expect(test.skills!.filter((s) => s.id !== WEAK && st[s.id]!.stars < 3).length).toBeLessThanOrEqual(1);
   });
 });
 
@@ -105,15 +180,15 @@ describe('topics earned', () => {
 describe('storing it', () => {
   it('comes back as it was; merging adds up and twice is the same as once', () => {
     const here = newSave('g3'), there = newSave('g3');
-    here.rounds.math = startRound(here.history.math, g3, 'r', 5, makeRng('s').next);
-    here.days = ['2026-12-25']; here.earned = { a: 5 }; here.practice.math = { m1: { right: 1, wrong: 0, at: 3 } };
+    here.rounds.math = startRound(here.history.math, {}, g3, { mode: 'topic', id: 'calc' }, 'r', 5, makeRng('s').next);
+    here.days = ['2026-12-25']; here.earned = { a: 5 }; here.skills.math = { place: { step: 1, stars: 2, day: '2026-12-25', due: '2026-12-26', shaky: true, at: 3 } };
     expect(fromStored(JSON.parse(JSON.stringify(toStored(here))))).toEqual(here);
-    there.days = ['2026-12-24', '2026-12-25']; there.earned = { a: 3, b: 9 }; there.practice.math = { m1: { right: 2, wrong: 1, at: 2 } };
+    there.days = ['2026-12-24', '2026-12-25']; there.earned = { a: 3, b: 9 }; there.skills.math = { place: { step: 3, stars: 3, day: '2026-12-20', due: '2026-12-27', shaky: false, at: 2 } };
     merge(here, there);
     const once = JSON.stringify(toStored(here));
     merge(here, there);
     expect(JSON.stringify(toStored(here))).toBe(once);
-    expect([here.days, here.earned, here.practice.math.m1!.right, here.rounds.math!.id]).toEqual([['2026-12-24', '2026-12-25'], { a: 3, b: 9 }, 2, 'r']);
+    expect([here.days, here.earned, here.skills.math.place, here.rounds.math!.id]).toEqual([['2026-12-24', '2026-12-25'], { a: 3, b: 9 }, { step: 1, stars: 3, day: '2026-12-25', due: '2026-12-26', shaky: true, at: 3 }, 'r']);
   });
   it('an exam open here is not pushed aside by one left open on the old site', () => {
     const here = newSave('g3'), old = newSave('g3');
