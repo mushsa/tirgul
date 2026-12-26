@@ -141,7 +141,7 @@ for (const pupil of ['g3', 'g5'] as const) {
     await enter(page, pupil);
     await button(page, 'המפה שלי').click();
     const line = page.locator('[data-act=skill]').first();
-    await expect(line.locator('.stars .on')).toHaveCount(0);
+    await expect(line.locator('.skill-stars .on')).toHaveCount(0);
     await expect(page.locator('.btn.primary')).toHaveCount(0); // nothing to strengthen yet
     await line.click(); // the second tap from home: a question
     await expect(page.locator('.qtext')).toBeVisible();
@@ -150,7 +150,7 @@ for (const pupil of ['g3', 'g5'] as const) {
     expect(new Set((await round()).skills)).toEqual(new Set([id]));
     await expect(page.locator('.grew li')).toHaveCount(1);
     await button(page, 'למפה שלי').click();
-    await expect(line.locator('.stars .on')).toHaveCount(1);
+    await expect(line.locator('.skill-stars .on')).toHaveCount(1);
 
     await page.locator('[data-act=topic]').first().click();
     await play([0]);
@@ -253,7 +253,7 @@ test('moving progress to another device, as a file and as text', async ({ page, 
     await expect(button(there, /להמשיך את המבחן/)).toBeVisible();
     await expect(there.locator('h1')).not.toContainText(NAME);
     await button(there, 'המפה שלי').click();
-    await expect(there.locator('.stars .on')).toHaveCount(1);
+    await expect(there.locator('.skill-stars .on')).toHaveCount(1);
     await there.context().close();
   }
 });

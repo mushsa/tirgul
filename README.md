@@ -9,7 +9,8 @@ A static home-study site: exams and short practice rounds for upcoming school te
 - `content/` question kinds, one folder per school test, `shared/` for the question bank; `content/index.ts` lists what the checks cover
 - `legacy/` the previous pages, published unchanged at the site root
 - `tools/` build steps, privacy scan, dev harness
-- `design/bank.html` dev only: shows every question kind with its answer
+- `content/shared/*/basics.ts` questions for quick practice and the skills on the map
+- `design/bank.html` dev only: shows every question kind with its answer; `?only=new` shows the practice kinds that wait for the owner's approval
 
 The new app is published under `/tirgul/next/` until it replaces the old pages.
 
