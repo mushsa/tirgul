@@ -1,0 +1,10 @@
+{
+  "name": "tirgul-voice",
+  "private": true,
+  "type": "module",
+  "description": "Renders the English audio on the owner's Mac. Kept apart so that the site and its checks do not install it.",
+  "dependencies": {
+    "kokoro-js": "1.2.1",
+    "sherpa-onnx-node": "2.0.4"
+  }
+}

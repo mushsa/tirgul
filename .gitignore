@@ -8,3 +8,7 @@ private/
 PROJECT_BRIEF.md
 .DS_Store
 .claude/
+
+# Voice models, downloaded by hand (tools/voice/README.md)
+tools/voice/models/
+tools/voice/out/
