@@ -2,6 +2,7 @@
 import { allTests } from '../../content/index.ts';
 import data from '../../content/legacy/data.json';
 import { bankOf, openAttempt, score, startExam, startRedo, submit, type Attempt, type Score } from '../engine/attempt.ts';
+import { belongs, currentTest } from '../engine/current.ts';
 import { buildAll } from '../engine/question.ts';
 import { addDay, award, dayOf } from '../engine/rewards.ts';
 import type { Answer, ExamLevel, Kind, Pupil, Question, Subject, TestDef } from '../engine/types.ts';
@@ -62,9 +63,15 @@ export const problem = () => store?.problem ?? null;
 /** A test that waits for approval is shown too: tools/assemble.ts keeps it from being published. */
 const testsOf = (p: Pupil) => allTests.filter((t) => t.pupil === p && t.stage !== 'short');
 /** The test she is getting ready for. Undefined while the subject is not ready here. */
-export const testOf = (s: Subject = subject): TestDef | undefined => testsOf(pupil()).find((t) => t.subject === s);
+export const testOf = (s: Subject = subject): TestDef | undefined => currentTest(allTests, pupil(), s, dayOf(Date.now()));
+/** The test an exam was drawn from, which may not be the current one any more. */
+export const testFor = (a: Attempt): TestDef | undefined => testsOf(pupil()).find((t) => belongs(a, t));
+/** The English tests of today, of both grades: a device may serve both girls. */
+export const voicesInUse = (): string[] => (['g5', 'g3'] as const).flatMap((p) => currentTest(allTests, p, 'english', dayOf(Date.now()))?.id ?? []);
 export const bank = (s: Subject): Kind[] => bankOf(allTests, pupil(), s);
-export const topicName = (topic: string): string => allTests.find((t) => t.pupil === pupil() && topic in t.topics)?.topics[topic] ?? '';
+/** The name of a topic in the test the exam belongs to, or else in the current one. */
+export const topicName = (topic: string, a?: Attempt): string =>
+  [a && testFor(a), testOf(), ...testsOf(pupil())].find((t) => t && topic in t.topics)?.topics[topic] ?? '';
 export const stickerOf = (key: string): string | undefined => {
   const [testId = '', topic = ''] = key.split(':');
   return allTests.find((t) => t.id === testId)?.stickers?.[topic];
@@ -91,7 +98,7 @@ export function handIn(id: string): void {
     if (a?.status !== 'open') return;
     const { marks } = submit(a, bank(a.subject), now);
     addDay(s.days, dayOf(now));
-    const test = testOf(a.subject);
+    const test = testFor(a);
     if (test && a.mode === 'exam') recallMistakes(s.skills[a.subject], test, a.items.filter((_, i) => marks[i] === 'wrong'), now);
     if (test) award(s.earned, s.attempts, test, bank(a.subject), now);
   });

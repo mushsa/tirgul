@@ -233,7 +233,7 @@ test.describe('with the real recordings', () => {
     expect(await kept()).toBe(0); // math alone downloads no sound
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await button(page, 'אנגלית').click();
-    const all = await page.evaluate(async () => (await (await fetch('voice/list.json')).json() as Record<string, string[]>).g3!.length);
+    const all = await page.evaluate(async () => (await (await fetch('voice/list.json')).json() as Record<string, string[]>)["g3-english"]!.length);
     await expect.poll(kept, { timeout: 20000 }).toBe(all);
     await context.setOffline(true);
     const q = await show(page, 'g3', 'hv1', 'food');

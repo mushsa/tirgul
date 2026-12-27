@@ -23,7 +23,7 @@ export function exam(at?: string): Screen | null {
   const next = i + 1 < questions.length ? `exam/${i + 1}` : 'handin';
   return {
     html: `<main class="screen">${topbar(questions.length, i, '', (n) => grade(questions[n]!, a.answers[n]).answered)}
-      <div class="work-area">${questionHtml(q, topicName(q.topic), true)}<div>${answerHtml(q, a.answers[i], { part })}</div></div><div class="grow"></div>
+      <div class="work-area">${questionHtml(q, topicName(q.topic, a), true)}<div>${answerHtml(q, a.answers[i], { part })}</div></div><div class="grow"></div>
       <div class="actions row">${i ? `<button class="btn side" data-go="exam/${i - 1}" aria-label="לשאלה הקודמת">${icon.back}</button>` : ''}<button class="btn primary" data-go="${next}">${i + 1 < questions.length ? 'הלאה' : 'לסיום'} ${icon.next}</button></div></main>`,
     on: {
       key: (b) => { answer(a.id, i, press(q, a.answers[i], b.dataset.v!, part)); render(); },

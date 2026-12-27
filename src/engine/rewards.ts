@@ -1,5 +1,6 @@
 /** Practice days, topics she owns and their stickers. What was earned is never taken away. */
 import { score, type Attempt } from './attempt.ts';
+import { belongs } from './current.ts';
 import { buildAll } from './question.ts';
 import type { Kind, TestDef } from './types.ts';
 
@@ -28,16 +29,15 @@ export const strong = (t: { right: number; count: number }): boolean => t.right 
 export const topicKey = (test: TestDef, topic: string) => `${test.id}:${topic}`;
 
 /**
- * Topics earned by the exams done so far: three quarters right in one exam, out of two questions or more.
+ * Topics earned by the exams of this test done so far: three quarters right in one exam, out of two questions or more.
  * A topic with a single question per exam looks at the last two exams that had it.
  * Returns only the new ones, and writes them down with the time.
  */
 export function award(earned: Record<string, number>, attempts: Attempt[], test: TestDef, kinds: Kind[], now: number): string[] {
   const open = Object.keys(test.topics).filter((t) => !(topicKey(test, t) in earned));
   if (!open.length) return [];
-  const mine = new Set(test.kinds.map((k) => k.id));
   const results = attempts
-    .filter((a) => a.status === 'done' && a.mode === 'exam' && a.subject === test.subject && a.items.some((i) => mine.has(i.id)))
+    .filter((a) => a.status === 'done' && a.mode === 'exam' && belongs(a, test))
     .sort((a, b) => a.updatedAt - b.updatedAt)
     .map((a) => score(buildAll(kinds, a.items), a.answers).topics);
   const got = open.filter((topic) => {

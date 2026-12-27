@@ -95,16 +95,19 @@ export async function speak(text: string, slow = false, button?: HTMLElement): P
 }
 
 let keeping = false;
-/** Keeps the recordings on the device, for use without a network, and drops the ones no longer in use. Quiet: a failure only means trying again next time. */
-export async function keepAll(pupil: string): Promise<void> {
+/**
+ * Keeps the recordings of a test on the device, for use without a network, and drops those of tests that are over.
+ * `inUse` are the current tests of everyone who may use this device. Quiet: a failure only means trying again next time.
+ */
+export async function keepAll(testId: string, inUse: string[]): Promise<void> {
   if (keeping) return;
   keeping = true;
   try {
     const cache = await saved(), r = await fetch(`${BASE}list.json`);
     if (!cache || !r.ok) return;
-    const lists = (await r.json()) as Record<string, string[]>, used = new Set(Object.values(lists).flat()), have = new Set<string>();
+    const lists = (await r.json()) as Record<string, string[]>, used = new Set([testId, ...inUse].flatMap((t) => lists[t] ?? [])), have = new Set<string>();
     for (const k of await cache.keys()) { const n = k.url.split('/').pop()!; if (used.has(n)) have.add(n); else await cache.delete(k); }
-    const missing = (lists[pupil] ?? []).filter((n) => !have.has(n));
+    const missing = (lists[testId] ?? []).filter((n) => !have.has(n));
     const worker = async () => { for (let n = missing.pop(); n; n = missing.pop()) await cache.add(BASE + n); };
     await Promise.all(Array.from({ length: 4 }, worker));
   } catch { /* no network, or no room */ } finally { keeping = false; }

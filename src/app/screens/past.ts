@@ -3,7 +3,7 @@ import { merge, type Save } from '../../storage/save.ts';
 import { exportText, importText } from '../../storage/transfer.ts';
 import { icon } from '../../ui/art.ts';
 import { go, toast, type Screen } from '../router.ts';
-import { closed, GRADES, pupil, save, subject, update } from '../state.ts';
+import { closed, GRADES, pupil, save, subject, testFor, update } from '../state.ts';
 import { stamp, titlebar } from './parts.ts';
 
 const SHOWN = 30;
@@ -13,7 +13,7 @@ export function past(): Screen {
   const list = closed(save(), subject).slice(0, SHOWN);
   return {
     html: `<main class="screen">${titlebar('מבחנים שעשיתי')}${list.length
-      ? `<ul class="past">${list.map((a) => `<li><button data-go="end/${a.id}"><b>${a.percent ?? '?'}</b><span>${a.mode === 'redo' ? 'תיקון טעויות' : a.level === 'hard' ? 'מבחן קשה יותר' : 'מבחן'}<small>${a.updatedAt > 1e12 ? date.format(a.updatedAt) : 'מהאתר הקודם'} · ${a.items.length === 1 ? 'שאלה אחת' : `${a.items.length} שאלות`}</small></span>${icon.next}</button></li>`).join('')}</ul>`
+      ? `<ul class="past">${list.map((a) => `<li><button data-go="end/${a.id}"><b>${a.percent ?? '?'}</b><span>${a.mode === 'redo' ? 'תיקון טעויות' : a.level === 'hard' ? 'מבחן קשה יותר' : 'מבחן'}<small>${testFor(a) ? `${testFor(a)!.title} · ` : ''}${a.updatedAt > 1e12 ? date.format(a.updatedAt) : 'מהאתר הקודם'} · ${a.items.length === 1 ? 'שאלה אחת' : `${a.items.length} שאלות`}</small></span>${icon.next}</button></li>`).join('')}</ul>`
       : '<p class="note">עוד אין כאן מבחנים.</p>'}<div class="grow"></div>${stamp()}</main>`,
   };
 }

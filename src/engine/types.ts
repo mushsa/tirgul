@@ -105,6 +105,8 @@ export interface TestDef {
    * short: not enough questions. The checks demand 15 full exams per level with nothing repeated, except when short.
    */
   stage: 'ready' | 'review' | 'short';
+  /** Exams done on the old site count for the stickers of this test. Only for the first tests of this site. */
+  oldSite?: true;
   topics: Record<string, string>;
   quota: Record<string, number>;
   /** The sticker each topic earns, by its name in src/ui/art.ts. */

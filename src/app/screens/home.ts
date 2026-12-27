@@ -6,7 +6,7 @@ import { avatar, AVATARS, icon, sticker, stickerName, trail, type AvatarId, type
 import { keepAll } from '../../speech/speech.ts';
 import { escapeHtml } from '../../ui/answer-view.ts';
 import { go, render, type Screen } from '../router.ts';
-import { beginExam, beginRound, closed, getMe, look, problem, resultOf, save, setSubject, stickerOf, subject, testOf, update } from '../state.ts';
+import { beginExam, beginRound, closed, getMe, look, problem, resultOf, save, setSubject, stickerOf, subject, testOf, update, voicesInUse } from '../state.ts';
 import { isOver } from '../../engine/round.ts';
 import { openAttempt } from '../../engine/attempt.ts';
 import { mayReplace, stamp } from './parts.ts';
@@ -49,7 +49,7 @@ export function home(): Screen {
   const on = { subject: (b: HTMLElement) => { setSubject(b.dataset.v as Subject); render(); }, same: () => { void begin('same'); }, hard: () => { void begin('hard'); },
     mixed: () => { beginRound({ mode: 'mixed' }); go('practice'); }, warmup: () => { beginRound({ mode: 'warmup' }); go('practice'); } };
 
-  if (subject === 'english') void keepAll(getMe()!.pupil);
+  if (subject === 'english') void keepAll(test.id, voicesInUse());
 
   const topics = Object.keys(test.topics), mine = topics.filter((t) => topicKey(test, t) in sv.earned);
   const running = openAttempt(sv, subject), fix = fixRow(sv, subject, today), done = closed(sv, subject).length;

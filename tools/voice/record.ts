@@ -21,7 +21,7 @@ const lists: Record<string, string[]> = {}, texts = new Set<string>();
 for (const t of allTests.filter((x) => x.subject === 'english')) {
   const mine = new Set(t.kinds.flatMap((k) => Array.from({ length: SEEDS }, (_, i) => spoken(build(k, `s${i}`))).flat()));
   mine.forEach((x) => texts.add(x));
-  lists[t.pupil] = [...mine].sort().flatMap((x) => [clipName(x, false), clipName(x, true)]);
+  lists[t.id] = [...mine].sort().flatMap((x) => [clipName(x, false), clipName(x, true)]);
 }
 const sample = Number(arg('--sample') ?? 0), [part, of] = (arg('--part') ?? '1/1').split('/').map(Number) as [number, number];
 const dir = sample ? join(import.meta.dirname, 'out/sample') : 'public/voice';

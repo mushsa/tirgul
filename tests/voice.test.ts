@@ -19,12 +19,12 @@ describe.skipIf(!existsSync(LIST))('recordings', () => {
   const list = existsSync(LIST) ? JSON.parse(readFileSync(LIST, 'utf8')) as Record<string, string[]> : {};
   for (const t of allTests.filter((x) => x.subject === 'english')) {
     it(`${t.id}: every text has both recordings`, () => {
-      const have = new Set(list[t.pupil]), missing = new Set<string>();
+      const have = new Set(list[t.id]), missing = new Set<string>();
       for (const k of t.kinds) for (let i = 0; i < 3000; i++) for (const p of spoken(build(k, `v${i}`))) if (!have.has(clipName(p, false)) || !have.has(clipName(p, true))) missing.add(p);
       expect([...missing]).toEqual([]);
     });
     it(`${t.id}: up to 15 MB, and no empty file`, () => {
-      const sizes = list[t.pupil]!.map((f) => statSync(`${DIR}/${f}`).size);
+      const sizes = list[t.id]!.map((f) => statSync(`${DIR}/${f}`).size);
       expect(Math.min(...sizes)).toBeGreaterThan(1500);
       expect(sizes.reduce((a, b) => a + b, 0)).toBeLessThan(15e6);
     });

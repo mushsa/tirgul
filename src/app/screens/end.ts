@@ -13,11 +13,11 @@ function find(id?: string): Result | null {
 
 /** What goes to a parent. No name, and nothing is sent unless she picks someone. */
 export function summary(r: Result): string {
-  const topics = Object.entries(r.score.topics), weak = topics.filter(([, t]) => !strong(t)).map(([t]) => topicName(t));
+  const topics = Object.entries(r.score.topics), weak = topics.filter(([, t]) => !strong(t)).map(([t]) => topicName(t, r.attempt));
   return [
     `${r.attempt.mode === 'redo' ? 'תיקון טעויות' : 'מבחן'} ב${SUBJECT_NAMES[r.attempt.subject]}, ${GRADES[pupil()]}`,
     `ציון: ${r.score.percent ?? 'לקריאה'}`,
-    ...topics.map(([t, s]) => `${topicName(t)}: ${s.right} מתוך ${s.count}`),
+    ...topics.map(([t, s]) => `${topicName(t, r.attempt)}: ${s.right} מתוך ${s.count}`),
     ...(weak.length ? [`כדאי לחזק: ${weak.join(', ')}`] : []),
   ].join('\n');
 }
@@ -37,7 +37,7 @@ export function end(id?: string): Screen | null {
   return {
     html: `<main class="screen finish"><div class="stars" role="img" aria-label="${['כוכב אחד', 'שני כוכבים', 'שלושה כוכבים'][stars - 1]}">${[2, 1, 3].map((n) => star(n <= stars, n === 1 ? 80 : 62)).join('')}</div>
       <h1>${!redo ? 'סיימת את המבחן!' : toFix ? 'סיבוב תיקונים הסתיים!' : 'תיקנת את כל הטעויות!'}</h1><div><div class="score">${s.percent ?? ''}</div><p>הציון שלך</p></div>
-      <section class="card bars end">${Object.entries(s.topics).map(([t, v]) => `<div class="${strong(v) ? '' : 'work'}">${topicName(t)}<span><i style="width:${(100 * v.right) / v.count}%"></i></span><em>${v.right} מתוך ${v.count}</em></div>`).join('')}</section>
+      <section class="card bars end">${Object.entries(s.topics).map(([t, v]) => `<div class="${strong(v) ? '' : 'work'}">${topicName(t, a)}<span><i style="width:${(100 * v.right) / v.count}%"></i></span><em>${v.right} מתוך ${v.count}</em></div>`).join('')}</section>
       ${fresh.map((x) => `<section class="card reward">${sticker(x, 76)}<div><b>מדבקה חדשה!</b>${stickerName(x)}</div></section>`).join('')}<div class="grow"></div>
       <div class="after">${mistakes.length
         ? `<button class="btn primary" data-go="mistakes/${a.id}/0">${!toFix ? 'לראות את השאלה הפתוחה' : toFix === 1 ? 'לראות את הטעות' : `לראות את ${toFix} הטעויות`}</button>`
@@ -57,7 +57,7 @@ export function mistakes(id?: string, at = '0'): Screen | null {
     : `<p>${said ? `<b>התשובה שלך:</b> ${said}` : 'לא ענית על השאלה הזאת.'}</p><p><b>${free ? 'תשובה לדוגמה' : 'התשובה הנכונה'}:</b> ${rightHtml(q)}</p>${free ? '<p class="note">תשובה כתובה לא מקבלת ציון. כדאי לקרוא אותה יחד עם אבא או אמא.</p>' : ''}`;
   return {
     html: `<main class="screen">${topbar(r.mistakes.length, i, `end/${r.attempt.id}`)}
-      <div class="work-area">${questionHtml(q, topicName(q.topic))}<div>${options ? answerHtml(q, a, { part: 'n', solved: true }) : ''}${lines ? `<section class="card said">${lines}</section>` : ''}</div></div>
+      <div class="work-area">${questionHtml(q, topicName(q.topic, r.attempt))}<div>${options ? answerHtml(q, a, { part: 'n', solved: true }) : ''}${lines ? `<section class="card said">${lines}</section>` : ''}</div></div>
       <section class="feedback almost still"><div><strong>איך פותרים?</strong>${q.solution}${q.say ? soundHtml(q.say) : ''}</div></section>
       <details class="hints"><summary>${icon.bulb} רמזים לפעם הבאה</summary><ol>${q.hints.map((h) => `<li>${h}</li>`).join('')}</ol></details><div class="grow"></div>
       <div class="actions row">${i ? `<button class="btn side" data-go="mistakes/${r.attempt.id}/${i - 1}" aria-label="לטעות הקודמת">${icon.back}</button>` : ''}${!last
