@@ -16,12 +16,14 @@ function directionProblems(rootSelector: string): string[] {
     const a = (n instanceof Element ? n : n.parentElement!).closest<HTMLElement>('[data-kind]');
     return a ? `${a.dataset.kind}/${a.dataset.seed}` : '-';
   };
-  const MATH = /\d\s*[+\-−×:=<>]\s*[\d?]/;
+  // A division has a space on both sides of its colon, or on none. "ב-4: 12" is punctuation, and right to left is its right order.
+  const MATH = /\d\s*[+\-−×=<>]\s*[\d?]|\d\s+:\s*[\d?]|\d:[\d?]/, PUNCTUATION = /\d:\s+[\d(?]/;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const text = n.textContent!, run = n.parentElement!.closest('.ltr, .en, .frac');
     if (!run && !MATH.test(text)) continue;
     if (!run) bad.push(`${where(n)}: math outside a left-to-right run: ${text.trim()}`);
+    if (run && !run.matches('.en') && PUNCTUATION.test(text)) bad.push(`${where(n)}: a colon of the sentence inside an exercise: ${text.trim()}`);
     let last: DOMRect | null = null;
     for (let i = 0; i < text.length; i++) {
       if (/\s/.test(text[i]!)) continue;
@@ -41,7 +43,7 @@ function directionProblems(rootSelector: string): string[] {
     if (el.parentElement!.closest('.ltr')) continue;
     let between = '', next = el.nextSibling;
     while (next && next.nodeType === Node.TEXT_NODE) { between += next.textContent; next = next.nextSibling; }
-    if (next instanceof Element && next.matches('.ltr, .frac') && /^[\s+\-−×:=<>?]*$/.test(between)) {
+    if (next instanceof Element && next.matches('.ltr, .frac') && !/^:\s/.test(between) && /^[\s+\-−×:=<>?]*$/.test(between)) {
       bad.push(`${where(el)}: one exercise split into two runs: ${el.textContent}${between}${next.textContent}`);
     }
   }
@@ -62,6 +64,11 @@ test('gate 3 really measures: broken samples are caught', async ({ page }) => {
   };
   expect(await check('<p>פתרי: 5 + 3 = 8</p>')).toContain('drawn out of order');
   expect(await check('<p>מה גדול? <span class="ltr" dir="ltr">3</span> &lt; <span class="ltr" dir="ltr">5</span></p>')).toContain('split into two runs');
+  expect(await check('<p>פתרי: 12 : 4</p>')).toContain('drawn out of order');
+  expect(await check('<p>פתרי: 12:4</p>')).toContain('outside a left-to-right run');
+  expect(await check('<p><span class="ltr" dir="ltr">12</span> : <span class="ltr" dir="ltr">4</span></p>')).toContain('split into two runs');
+  expect(await check('<p>מצמצמים ב<span class="ltr" dir="ltr">-4: 12 : 4 = 3</span></p>')).toContain('a colon of the sentence');
+  expect(await check('<p>מצמצמים ב-4: <span class="ltr" dir="ltr">12 : 4 = 3</span></p>')).toBe('');
   expect(await check('<p>פתרי: <span class="ltr" dir="ltr">5 + 3 = 8</span></p>')).toBe('');
 });
 
