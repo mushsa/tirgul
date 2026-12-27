@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { allTests } from '../../content/index.ts';
 import { bankOf } from '../../src/engine/attempt.ts';
+import { currentTest } from '../../src/engine/current.ts';
+import { dayOf } from '../../src/engine/rewards.ts';
 import { perfectAnswer } from '../../src/engine/grade.ts';
 import { build, signature } from '../../src/engine/question.ts';
 import type { Item, Pupil, Question } from '../../src/engine/types.ts';
@@ -15,6 +17,9 @@ const NAME = 'Zzyzx';
 test.use({ deviceScaleFactor: 1 });
 const stored = (page: Page, pupil: Pupil): Promise<Stored> => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), `tirgul:${pupil}`);
 const question = (pupil: Pupil, item: Item) => build(bankOf(allTests, pupil, 'math').find((k) => k.id === item.id)!, item.seed);
+/** The test the site shows today, so the checks go on working when a new one is added. */
+const current = (pupil: Pupil) => currentTest(allTests, pupil, 'math', dayOf(Date.now()))!;
+const size = (pupil: Pupil) => Object.values(current(pupil).quota).reduce((a, b) => a + b, 0);
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 
 async function enter(page: Page, pupil: Pupil, name = '') {
@@ -50,7 +55,7 @@ for (const pupil of ['g3', 'g5'] as const) {
     await expect(page.locator('.qtext')).toBeVisible();
 
     const items = (await stored(page, pupil)).attempts[0]!.items, qs = items.map((i) => question(pupil, i));
-    expect(qs).toHaveLength(pupil === 'g5' ? 27 : 18);
+    expect(qs).toHaveLength(size(pupil));
     const wrong = qs.map((q, i) => ({ q, i })).filter(({ q }) => q.type !== 'text').slice(0, 2).map(({ i }) => i), blank = qs.length - 1;
     for (const [i, q] of qs.entries()) {
       await expect(page).toHaveURL(new RegExp(`#/exam/${i}$`));
@@ -196,7 +201,7 @@ test('two grades on one device stay apart, also in English', async ({ page }) =>
   await button(page, /לעבור לכיתה ה/).click();
   await expect(page.locator('[data-input=name]')).toHaveValue('');
   await button(page, 'מתחילות').click();
-  await expect(page.locator('.next-test')).toContainText('4 נושאים');
+  await expect(page.locator('.next-test')).toContainText(`${Object.keys(current('g5').quota).length} נושאים`);
   await button(page, 'אנגלית').click();
   await expect(page.locator('.next-test')).toContainText('5 נושאים');
   await page.goto(APP);
@@ -275,7 +280,7 @@ test('offline: an exam and a practice round', async ({ page, context, browserNam
   await context.setOffline(true);
   await page.goto(APP);
   await button(page, /מבחן חדש/).click();
-  for (const _ of Array(27)) await button(page, /הלאה|לסיום/).click();
+  for (const _ of Array(size('g5'))) await button(page, /הלאה|לסיום/).click();
   await button(page, 'למסור ולראות ציון').click();
   await expect(page.locator('.score')).toHaveText('0');
   await page.goto(`${APP}#/practice`);
@@ -317,7 +322,7 @@ for (const [device, width, height] of [['phone', 375, 664], ['ipad', 820, 1180]]
       await button(page, 'מתחילות').click();
       await look('home');
       await button(page, /מבחן חדש/).click();
-      for (let i = 0; i < 27; i++) { await look(`exam ${i}`); await button(page, /הלאה|לסיום/).click(); }
+      for (let i = 0; i < size('g5'); i++) { await look(`exam ${i}`); await button(page, /הלאה|לסיום/).click(); }
       await look('hand in');
       await button(page, 'למסור ולראות ציון').click();
       await look('end');

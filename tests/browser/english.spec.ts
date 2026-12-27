@@ -2,6 +2,8 @@
 import { expect, type Page } from '@playwright/test';
 import { allTests } from '../../content/index.ts';
 import { bankOf } from '../../src/engine/attempt.ts';
+import { currentTest } from '../../src/engine/current.ts';
+import { dayOf } from '../../src/engine/rewards.ts';
 import { perfectAnswer } from '../../src/engine/grade.ts';
 import { build } from '../../src/engine/question.ts';
 import type { Item, Pupil, Question } from '../../src/engine/types.ts';
@@ -13,6 +15,9 @@ const APP = 'http://127.0.0.1:4311/tirgul/next/';
 test.use({ deviceScaleFactor: 1, serviceWorkers: 'block' });
 const stored = (page: Page, pupil: Pupil): Promise<Stored> => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), `tirgul:${pupil}`);
 const question = (pupil: Pupil, item: Item) => build(bankOf(allTests, pupil, 'english').find((k) => k.id === item.id)!, item.seed);
+/** The test the site shows today, so the checks go on working when a new one is added. */
+const current = (pupil: Pupil) => currentTest(allTests, pupil, 'english', dayOf(Date.now()))!;
+const size = (pupil: Pupil) => Object.values(current(pupil).quota).reduce((a, b) => a + b, 0);
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 
 /** A short tone. The free Chromium cannot play AAC, so the checks here use this in place of the recordings. */
@@ -57,7 +62,7 @@ for (const pupil of ['g3', 'g5'] as const) {
     await button(page, /מבחן חדש/).click();
     await expect(page.locator('.qtext')).toBeVisible();
     const items = (await stored(page, pupil)).attempts[0]!.items, qs = items.map((i) => question(pupil, i));
-    expect(qs).toHaveLength(pupil === 'g3' ? 18 : 20);
+    expect(qs).toHaveLength(size(pupil));
     const free = qs.findIndex((q) => q.type === 'text'), miss = free === 0 ? 1 : 0;
     for (const [i, q] of qs.entries()) { await expect(page).toHaveURL(new RegExp(`#/exam/${i}$`)); await reply(page, q, i !== miss); await button(page, /הלאה|לסיום/).click(); }
     await button(page, 'למסור ולראות ציון').click();
@@ -81,7 +86,7 @@ for (const pupil of ['g3', 'g5'] as const) {
     }
     await expect(page.locator('h1')).toHaveText('סיבוב שלם!');
     await button(page, 'למפה שלי').click();
-    await expect(page.locator('.skill')).toHaveCount(allTests.find((t) => t.pupil === pupil && t.subject === 'english')!.skills!.length);
+    await expect(page.locator('.skill')).toHaveCount(current(pupil).skills!.length);
     await page.goto(APP); await button(page, /חימום/).click();
     await expect(page.locator('.qtext')).toBeVisible();
   });
@@ -190,7 +195,7 @@ for (const colorScheme of ['light', 'dark'] as const) for (const [width, height]
     for (const p of ['g3', 'g5'] as const) {
       if (p === 'g5') { await page.goto(`${APP}#/me`); await button(page, /לעבור לכיתה ה/).click(); await button(page, 'מתחילות').click(); await button(page, 'אנגלית').click(); }
       await button(page, /מבחן חדש/).click();
-      for (let i = 0; i < 18; i++) { await look(`${p} exam ${i}`); await button(page, /הלאה|לסיום/).click(); }
+      for (let i = 0; i < size(p); i++) { await look(`${p} exam ${i}`); await button(page, /הלאה|לסיום/).click(); }
       for (const [id, skill] of p === 'g3' ? [['hl5', 'sequence'], ['hv3', 'family'], ['hv7', 'food'], ['hw3', 'complete']] : [['nn8', 'nothave'], ['nm6', 'fix'], ['nm5', 'build']]) {
         await show(page, p, id!, skill!); await look(`${p} ${id}`);
         for (let h = 0; h < 3; h++) await button(page, /רמז/).click();

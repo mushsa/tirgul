@@ -25,6 +25,9 @@ describe('page numbers', () => {
     expect(list.map((p) => p.printed)).toEqual([null, null, null]);
     expect(readingOrder(list).map((p) => p.file)).toEqual(['p1', 'p2', 'p3']);
   });
+  it('put mixed pages in order and leave the ones without a number where they are', () => {
+    expect(readingOrder(numberPages(pile([[], [2], [1], [], [], [3], [4]]))).map((p) => p.file)).toEqual(['p1', 'p3', 'p2', 'p4', 'p5', 'p6', 'p7']);
+  });
   it('of photos are looked at together', () => {
     const list = numberPages([...pile([[50]], '1.heic'), ...pile([[51]], '2.heic')]);
     expect(list.map((p) => p.printed)).toEqual([50, 51]);

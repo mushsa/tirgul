@@ -15,6 +15,10 @@ it.each([
   ['inside bold text', '<b>כמה זה 3 + 4?</b>', `<b>כמה זה ${L('3 + 4')}?</b>`],
   ['already marked', L('3 + 4'), L('3 + 4')],
   ['a prefix is not a minus', 'מ-7 ועד ל-9', 'מ-7 ועד ל-9'],
+  ['a colon that is punctuation', 'מצמצמים ב-4: 12 : 4 = 3', `מצמצמים ב-4: ${L('12 : 4 = 3')}`],
+  ['a colon between two sums', 'קל יותר לחשב 5 + 5: 10 − 1', `קל יותר לחשב ${L('5 + 5')}: ${L('10 − 1')}`],
+  ['a prefix before an exercise', 'שווה ל-3 + 4', `שווה ל-${L('3 + 4')}`],
+  ['a negative number', 'התוצאה: -3 + 4', `התוצאה: ${L('-3 + 4')}`],
   ['a drawing is not touched', '<svg viewBox="0 0 1 1"><text>3 + 4</text></svg>', '<svg viewBox="0 0 1 1"><text>3 + 4</text></svg>'],
   ['no math', 'שלום', 'שלום'],
 ])('marks math: %s', (_name, html, out) => {

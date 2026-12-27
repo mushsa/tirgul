@@ -43,12 +43,11 @@ export const missing = (list: Numbered[]): number[] => {
   const have = new Set(list.flatMap((p) => p.printed ?? [])), all = [...have];
   return all.length < 2 ? [] : Array.from({ length: Math.max(...all) - Math.min(...all) + 1 }, (_, i) => Math.min(...all) + i).filter((n) => !have.has(n));
 };
-/** Read by page number where there is one; pictures without a number stay next to the one before them. */
+/** Pages with a number are put in order among themselves; a picture without one stays in its place in the pile. */
 export function readingOrder(list: Numbered[]): Numbered[] {
   const nums = list.flatMap((p) => p.printed ?? []), back = nums.length > 1 && nums.filter((n, i) => i && n < nums[i - 1]!).length > nums.length / 2;
-  const base = back ? [...list].reverse() : list;
-  let last = -1;
-  return base.map((p, i) => ({ p, i, at: (last = p.printed ?? last) })).sort((a, b) => a.at - b.at || a.i - b.i).map((x) => x.p);
+  const base = back ? [...list].reverse() : list, sorted = base.filter((p) => p.printed !== null).sort((x, y) => x.printed! - y.printed!);
+  return base.map((p) => (p.printed === null ? p : sorted.shift()!));
 }
 
 function main(): void {

@@ -42,7 +42,11 @@ export function difference(kind: Kind, was: OldKind, seed: string): string | nul
   return bad ? `seed ${seed}, ${bad[0]}:\n  now ${bad[1]}\n  was ${bad[2]}` : null;
 }
 
-for (const test of allTests) {
+/** Tests made for this site have nothing to be compared with. The four that came from the old one are all here. */
+const ported = allTests.filter((t) => t.oldSite);
+it('covers every subject of the old site', () => { expect(ported.map((t) => t.id).sort()).toEqual(Object.keys(OLD_SUBJECT).sort()); });
+
+for (const test of ported) {
   describe(`${test.id} equals the old bank`, () => {
     const was = old.SUBJECTS[OLD_SUBJECT[test.id]!]!;
     it('has every old kind, with the same quota', () => {

@@ -10,7 +10,10 @@ const MATH = '\uE000', OTHER = '\uE001';
 const NUM = `(?:\\d[\\d,]*(?:[./]\\d+)?|[_?☐${MATH}]+)`;
 const OPERAND = `\\(*(?:[−-](?=\\d))?${NUM}(?: ?${MATH})?\\)*`;
 const SIGN = '(?:&lt;|&gt;|[+−×:=<>≈-])';
-const RUN = new RegExp(`${OPERAND}(?:(?:&nbsp;| )*${SIGN}(?:&nbsp;| )*${OPERAND})+(?: =(?![^ .,]))?`, 'g');
+const GAP = '(?:&nbsp;| )';
+// "ב-4: 12 : 4 = 3": a colon with a space only after it is punctuation, and ends what came before.
+const JOIN = `(?:${GAP}*${SIGN.replace('×:', '×')}${GAP}*|${GAP}+:${GAP}*|:(?!${GAP}))`;
+const RUN = new RegExp(`${OPERAND}(?:${JOIN}${OPERAND})+(?: =(?![^ .,]))?`, 'g');
 
 const wrap = (s: string) => `<span class="ltr" dir="ltr">${s}</span>`;
 
@@ -36,8 +39,9 @@ export function autoLtr(html: string): string {
   const top = () => stack[stack.length - 1]!;
   const keep = (s: string, as: string) => { top().flat += as; top().kept.push(s); };
   const finish = (f: Frame): string => {
-    const marked = f.flat.replace(RUN, (m) => {
-      const [a, run, b] = trim(m);
+    const marked = f.flat.replace(RUN, (found: string, at: number) => {
+      // The hyphen of a Hebrew prefix is not a minus: "ל-3 + 4".
+      const prefix = found.startsWith('-') && /[\u05D0-\u05EA]/.test(f.flat[at - 1] ?? '') ? '-' : '', [before, run, b] = trim(found.slice(prefix.length)), a = prefix + before;
       return a + (new RegExp(SIGN).test(run) ? `\uE002${run}\uE003` : run) + b;
     });
     let i = 0;

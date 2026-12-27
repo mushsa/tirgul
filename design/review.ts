@@ -31,7 +31,7 @@ export function review({ only = '', all = false, versions = 2, listen = [] as st
   const body = ears + tests.map(({ t, kinds }) => {
     count += kinds.length;
     const size = Object.values(t.quota).reduce((a, b) => a + b, 0);
-    return `<h2>${GRADE[t.pupil]}, ${SUBJECT[t.subject]}: ${t.title}</h2><p>${size} שאלות במבחן: ${Object.entries(t.quota).map(([topic, n]) => `${t.topics[topic]} ${n}`).join(', ')}. ${kinds.length} סוגים ${all ? 'בסך הכול' : 'מחכים לאישור'}.</p><div class="grid">${kinds.map((k) => card(t, k, versions)).join('')}</div>`;
+    return `<h2>${GRADE[t.pupil]}, ${SUBJECT[t.subject]}: ${t.title}</h2><p>${size} שאלות במבחן: ${Object.entries(t.quota).map(([topic, n]) => `${t.topics[topic]} (${n})`).join(', ')}. ${kinds.length} סוגים ${all ? 'בסך הכול' : 'מחכים לאישור'}.</p><div class="grid">${kinds.map((k) => card(t, k, versions)).join('')}</div>`;
   }).join('');
   const html = body.replace(/data-act="say"([^>]*?)data-text="([^"]*)"/g, (_, mid: string, text: string) => {
     const names = pieces(text).map((p) => clipName(p, mid.includes('"slow"')));
