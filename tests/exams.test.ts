@@ -6,8 +6,6 @@ import type { ExamLevel, TestDef } from '../src/engine/types.ts';
 import { capacity, PLANS, simulate } from './support/simulate.ts';
 
 const EXAMS = 40;
-/** Ported as it was, with too few questions. It may repeat, but only once nothing new is left. */
-const REPEATS_WITHIN_40 = ['g5-english'];
 
 for (const test of allTests) {
   const topics = Object.keys(test.quota);
@@ -15,7 +13,7 @@ for (const test of allTests) {
     const runs = simulate(test, plan, EXAMS), holds = capacity(test, runs);
     it('never repeats a question while new ones are left', () => {
       expect(runs.map((r) => r.repeats)).toEqual(runs.map((r) => r.reused));
-      if (!REPEATS_WITHIN_40.includes(test.id)) expect(holds.repeat).toBeNull();
+      expect(holds.repeat).toBeNull();
     });
     it.skipIf(test.stage === 'short')('gives 15 full exams, every topic at its quota', () => {
       expect(holds.full ?? EXAMS, JSON.stringify(holds.topics)).toBeGreaterThanOrEqual(15);

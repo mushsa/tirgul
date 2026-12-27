@@ -22,6 +22,8 @@ interface MadeBase {
   fallback?: string;
   hints: Hints;
   solution: string;
+  /** What the question is about, for skills that share a kind. Never shown. */
+  tag?: string;
 }
 
 /** What each question type must supply. */
@@ -32,6 +34,11 @@ export interface Bodies {
   frac: { answer: Fraction };
   /** Typed English. */
   str: { accept: readonly string[] };
+  /**
+   * Tiles to put in order: words of a sentence, letters of a word, pictures. `extra` are tiles that do not belong.
+   * `end` is the mark that closes the sentence; `glue` is what stands between the tiles.
+   */
+  order: { tiles: readonly string[]; extra?: readonly string[]; end?: '.' | '?'; glue?: '' | ' ' };
   /** Free writing. Never graded automatically: a parent reads it. */
   text: { model: string };
 }
@@ -55,7 +62,8 @@ export type Kind = {
 }[QuestionType];
 
 interface QuestionMeta { id: string; seed: string; topic: string; level: Level; points: number; notebook: boolean; strict: boolean }
-type Built<B> = B extends { options: OptionDef[] } ? { options: Option[] } : B;
+export interface Tile { key: string; html: string }
+type Built<B> = B extends { options: OptionDef[] } ? { options: Option[] } : B extends { tiles: readonly string[] } ? B & { bank: Tile[] } : B;
 export type Question = {
   [T in QuestionType]: QuestionMeta & MadeBase & { type: T } & Built<Bodies[T]>;
 }[QuestionType];
@@ -76,7 +84,7 @@ export interface Skill {
   title: string;
   /** Question kinds that practise it, none of them needing a notebook. Taken from the exam kinds and from the basics. */
   kinds: string[];
-  /** Kinds shared by two skills: only the questions whose plain text matches belong to this one. */
+  /** Kinds shared by two skills: only the questions whose plain text, or #tag, matches belong to this one. */
   only?: Record<string, RegExp>;
   /** Those of them that take a few seconds, for the warm-up. */
   quick?: string[];

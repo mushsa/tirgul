@@ -1,3 +1,5 @@
+import { hush, prepare, speak } from '../speech/speech.ts';
+
 /** One screen at a time, chosen by the address after #, so the phone's back button works. */
 export interface Screen {
   html: string;
@@ -41,10 +43,12 @@ export function render(): void {
   app().classList.toggle('still', same);
   if (keep) app().querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });
   if (!same) {
+    hush();
     scrollTo(0, 0);
     if (address) { const h = app().querySelector<HTMLElement>('h1, .qtext'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
   }
   address = location.hash;
+  prepare([...app().querySelectorAll<HTMLElement>('[data-act=say]')].slice(0, 8).map((b) => [b.dataset.text ?? '', b.dataset.v === 'slow']));
 }
 
 export function start(table: Record<string, Route>): void {
@@ -52,6 +56,7 @@ export function start(table: Record<string, Route>): void {
   app().addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-act], [data-go]');
     if (!b) return;
+    if (b.dataset.act === 'say') { void speak(b.dataset.text ?? '', b.dataset.v === 'slow', b); return; }
     if (b.dataset.go !== undefined) go(b.dataset.go); else shown?.on?.[b.dataset.act!]?.(b);
   });
   app().addEventListener('input', (e) => {

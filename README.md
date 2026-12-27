@@ -22,6 +22,7 @@ The new app is published under `/tirgul/next/` until it replaces the old pages.
 | `npm run dev` | Dev server |
 | `npm run build` | Builds the site into `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4310/tirgul/next/ |
+| `npm run voice` | Records the English sentences with a local voice, on the owner's Mac only. See `tools/voice/README.md` |
 | `npm run capacity` | How many full exams each test holds before its questions run out |
 | `npm run legacy-data` | Rebuilds the list that converts progress saved by the old site. Only needed if `legacy/` changes |
 | `npx tsx tools/shots.ts <folder>` | Pictures of every screen with example progress. Needs `npm run preview` |

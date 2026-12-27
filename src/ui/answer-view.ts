@@ -1,5 +1,6 @@
 /** Every way to answer a question, and what a tap does to the answer. No state of its own. */
-import type { Answer, Question } from '../engine/types.ts';
+import { grade } from '../engine/grade.ts';
+import type { Answer, Question, Tile } from '../engine/types.ts';
 import { ltr } from '../../content/shared/format.ts';
 import { icon } from './art.ts';
 
@@ -13,7 +14,7 @@ export const usesKeypad = (q: Question) => q.type === 'num' || q.type === 'frac'
 /** The digit keys, 'del', or an option. Returns the new answer; null when nothing is left of it. */
 export function press(q: Question, a: Answer, key: string, part: Part): Answer {
   if (q.type === 'mc') return key;
-  if (q.type === 'multi') {
+  if (q.type === 'multi' || q.type === 'order') {
     const now = Array.isArray(a) ? a : [], next = now.includes(key) ? now.filter((k) => k !== key) : [...now, key];
     return next.length ? next : null;
   }
@@ -40,6 +41,12 @@ export function answerHtml(q: Question, a: Answer, { part, solved = false }: Ans
       return `<li><button class="option ${mark}" type="button" data-act="key" data-v="${o.key}" aria-pressed="${picked}" ${solved ? 'disabled' : ''}>${o.html}${solved && picked ? '<small class="yours">סימנת</small>' : ''}</button></li>`;
     }).join('')}</ul>`;
   }
+  if (q.type === 'order') {
+    const placed = Array.isArray(a) ? a : [], tile = (t: Tile, on: boolean) => `<button class="chip" type="button" data-act="key" data-v="${t.key}" aria-pressed="${on}" ${solved ? 'disabled' : ''}>${t.html}</button>`;
+    const line = placed.flatMap((k) => q.bank.filter((t) => t.key === k)), right = solved && grade(q, a).correct;
+    return `<div class="order ${q.glue === '' ? 'letters' : ''}" dir="ltr" lang="en"><div class="line ${!solved ? '' : right ? 'right' : 'missed'}" role="group" aria-label="התשובה שלך">${line.map((t) => tile(t, true)).join('')}${line.length ? '' : '<i></i>'}${q.end ? `<b>${q.end}</b>` : ''}</div>
+      ${solved ? '' : `<div class="bank" role="group" aria-label="האריחים">${q.bank.map((t) => (placed.includes(t.key) ? `<span class="chip gone" aria-hidden="true">${t.html}</span>` : tile(t, false))).join('')}</div>`}</div>`;
+  }
   const typed = typeof a === 'string' ? a : '';
   if (q.type === 'text') {
     return solved ? '' : `<label class="write"><span>התשובה שלך</span><textarea data-input="answer" rows="4" maxlength="600">${escapeHtml(typed)}</textarea></label>`;
@@ -55,9 +62,15 @@ export function answerHtml(q: Question, a: Answer, { part, solved = false }: Ans
   return `<div class="entry"><output class="slot ${solved ? '' : 'on'}" dir="ltr">${escapeHtml(typed)}</output>${solved ? '' : erase}</div>${solved ? '' : keypad}`;
 }
 
+const inOrder = (q: Extract<Question, { type: 'order' }>, tiles: readonly string[]) => {
+  const s = tiles.join(q.glue ?? ' ');
+  return `<span class="ltr seq" dir="ltr" lang="en">${q.end ? s.charAt(0).toUpperCase() + s.slice(1) + q.end : s}</span>`;
+};
+
 /** An answer in words, for the list of mistakes. Options are marked on the options themselves. */
 export function saidHtml(q: Question, a: Answer): string {
   if (isFrac(a)) return `<span class="frac" dir="ltr"><span>${escapeHtml(a.n) || '?'}</span><span>${escapeHtml(a.d) || '?'}</span></span>`;
+  if (q.type === 'order') return Array.isArray(a) && a.length ? inOrder(q, a.flatMap((k) => q.bank.filter((t) => t.key === k).map((t) => t.html))) : '';
   if (typeof a !== 'string' || !a) return '';
   return q.type === 'text' ? escapeHtml(a) : ltr(escapeHtml(a));
 }
@@ -66,6 +79,7 @@ export function rightHtml(q: Question): string {
     case 'num': return ltr(q.answer.toLocaleString('en-US'));
     case 'frac': return `<span class="frac" dir="ltr"><span>${q.answer[0]}</span><span>${q.answer[1]}</span></span>`;
     case 'str': return ltr(escapeHtml(q.accept[0] ?? ''));
+    case 'order': return inOrder(q, q.tiles);
     case 'text': return escapeHtml(q.model);
     default: return '';
   }

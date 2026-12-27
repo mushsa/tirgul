@@ -59,7 +59,8 @@ export const save = (): Save => store!.read();
 export const update = <T>(change: (s: Save) => T): T => store!.update(change);
 export const problem = () => store?.problem ?? null;
 
-const testsOf = (p: Pupil) => allTests.filter((t) => t.pupil === p && t.stage === 'ready');
+/** A test that waits for approval is shown too: tools/assemble.ts keeps it from being published. */
+const testsOf = (p: Pupil) => allTests.filter((t) => t.pupil === p && t.stage !== 'short');
 /** The test she is getting ready for. Undefined while the subject is not ready here. */
 export const testOf = (s: Subject = subject): TestDef | undefined => testsOf(pupil()).find((t) => t.subject === s);
 export const bank = (s: Subject): Kind[] => bankOf(allTests, pupil(), s);

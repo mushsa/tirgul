@@ -1,7 +1,7 @@
 import { strong } from '../../engine/rewards.ts';
 import { answerHtml, rightHtml, saidHtml } from '../../ui/answer-view.ts';
 import { icon, star, sticker, stickerName, type StickerId } from '../../ui/art.ts';
-import { questionHtml } from '../../ui/question-view.ts';
+import { questionHtml, soundHtml } from '../../ui/question-view.ts';
 import { go, toast, type Screen } from '../router.ts';
 import { beginRedo, GRADES, pupil, resultOf, save, setSubject, stickerOf, SUBJECT_NAMES, topicName, type Result } from '../state.ts';
 import { mayReplace, topbar } from './parts.ts';
@@ -58,7 +58,7 @@ export function mistakes(id?: string, at = '0'): Screen | null {
   return {
     html: `<main class="screen">${topbar(r.mistakes.length, i, `end/${r.attempt.id}`)}
       <div class="work-area">${questionHtml(q, topicName(q.topic))}<div>${options ? answerHtml(q, a, { part: 'n', solved: true }) : ''}${lines ? `<section class="card said">${lines}</section>` : ''}</div></div>
-      <section class="feedback almost still"><div><strong>איך פותרים?</strong>${q.solution}</div></section>
+      <section class="feedback almost still"><div><strong>איך פותרים?</strong>${q.solution}${q.say ? soundHtml(q.say) : ''}</div></section>
       <details class="hints"><summary>${icon.bulb} רמזים לפעם הבאה</summary><ol>${q.hints.map((h) => `<li>${h}</li>`).join('')}</ol></details><div class="grow"></div>
       <div class="actions row">${i ? `<button class="btn side" data-go="mistakes/${r.attempt.id}/${i - 1}" aria-label="לטעות הקודמת">${icon.back}</button>` : ''}${!last
         ? `<button class="btn primary" data-go="mistakes/${r.attempt.id}/${i + 1}">הלאה ${icon.next}</button>`

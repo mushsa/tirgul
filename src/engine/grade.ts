@@ -46,6 +46,11 @@ export function grade(q: Question, a: Answer): Grade {
       const t = normEn(a, q.strict);
       return t ? { answered: true, correct: q.accept.some((x) => normEn(x, q.strict) === t) } : NONE;
     }
+    case 'order': {
+      if (!Array.isArray(a) || !a.length) return NONE;
+      const placed = a.map((k) => q.bank.find((t) => t.key === k)?.html);
+      return { answered: true, correct: placed.length === q.tiles.length && placed.every((h, i) => h === q.tiles[i]) };
+    }
     case 'text':
       return String(a).trim().length < 2 ? NONE : { answered: true, correct: false, needsReview: true };
   }
@@ -59,6 +64,10 @@ export function perfectAnswer(q: Question): Answer {
     case 'num': return String(q.answer);
     case 'frac': return { n: String(q.answer[0]), d: String(q.answer[1]) };
     case 'str': return q.accept[0];
+    case 'order': {
+      const left = [...q.bank];
+      return q.tiles.map((h) => left.splice(left.findIndex((t) => t.html === h), 1)[0]!.key);
+    }
     case 'text': return q.model;
   }
 }

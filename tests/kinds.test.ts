@@ -17,6 +17,12 @@ export function problems(q: Question): string[] {
   if (all.some((s) => /undefined|NaN|null|Infinity|\[object/.test(s))) bad.push('broken value in text');
   if (all.some((s) => /[\u0591-\u05C7]/.test(s))) bad.push('nikud');
   if (all.some((s) => s.includes('÷'))) bad.push('division must be written with ":"');
+  if (all.some((s) => /class="pic"><\/span>/.test(s)) || ('tiles' in q && q.tiles.some((t) => /class="pic"><\/span>/.test(t)))) bad.push('empty picture');
+  if (q.type === 'order') {
+    if (q.tiles.length < 2) bad.push('too few tiles');
+    if (new Set(q.bank.map((t) => t.html)).size !== q.bank.length) bad.push('two tiles look the same');
+    if (q.bank.slice(0, q.tiles.length).every((t, i) => t.html === q.tiles[i])) bad.push('the tiles are already in order');
+  }
   if (!q.text.trim()) bad.push('no text');
   if (q.hints.length !== 3 || q.hints.some((h) => !h.trim())) bad.push('needs 3 hints');
   if (new Set(q.hints).size !== q.hints.length) bad.push('repeated hint');
@@ -82,6 +88,24 @@ for (const test of allTests.filter((t) => t.skills)) {
         expect(hard, `${k.id}: ${q.text}`).toEqual([]);
       }
     });
+  });
+}
+
+/** Ported as they were: a word that is heard and has no written version. */
+const SILENT_BEFORE = ['ga2', 'ga3', 'gv1', 'gv2', 'gv3', 'gx2', 'gx4', 'gx6'];
+/** Ported as they were: these pairs share a sentence. */
+const SHARED_BEFORE = ['eb2+eh5', 'eb7+eh6', 'eh1+eh4', 'eh2+eh4'];
+for (const test of allTests.filter((t) => t.subject === 'english')) {
+  it(`${test.id}: there is something to read when the sound is missing`, () => {
+    expect(test.kinds.filter((k) => { const q = build(k, 's1'); return q.listen && !q.fallback && !/data-act="say"/.test(q.text); }).map((k) => k.id).filter((id) => !SILENT_BEFORE.includes(id))).toEqual([]);
+  });
+  it(`${test.id}: two kinds never ask the same thing`, () => {
+    const from = new Map<string, string>(), twice = new Set<string>();
+    for (const k of test.kinds) for (let i = 0; i < 1500; i++) {
+      const q = build(k, `s${i}`), key = `${plainText(q.text)}|${q.listen ?? ''}|${plainText(q.svg ?? '')}`, first = from.get(key);
+      if (first === undefined) from.set(key, k.id); else if (first !== k.id) twice.add(`${first}+${k.id}`);
+    }
+    expect([...twice].filter((t) => !SHARED_BEFORE.includes(t))).toEqual([]);
   });
 }
 

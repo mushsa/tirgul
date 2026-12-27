@@ -3,9 +3,10 @@ import type { Attempt } from '../../engine/attempt.ts';
 import type { ExamLevel, Subject, TestDef } from '../../engine/types.ts';
 import type { Save } from '../../storage/save.ts';
 import { avatar, AVATARS, icon, sticker, stickerName, trail, type AvatarId, type StickerId } from '../../ui/art.ts';
+import { keepAll } from '../../speech/speech.ts';
 import { escapeHtml } from '../../ui/answer-view.ts';
 import { go, render, type Screen } from '../router.ts';
-import { beginExam, beginRound, closed, getMe, look, problem, pupil, resultOf, save, setSubject, stickerOf, subject, testOf, update } from '../state.ts';
+import { beginExam, beginRound, closed, getMe, look, problem, resultOf, save, setSubject, stickerOf, subject, testOf, update } from '../state.ts';
 import { isOver } from '../../engine/round.ts';
 import { openAttempt } from '../../engine/attempt.ts';
 import { mayReplace, stamp } from './parts.ts';
@@ -39,8 +40,8 @@ export function home(): Screen {
   dropDraft();
   document.documentElement.style.setProperty('--mine', `var(--${look().color}-soft)`);
   if (subject in save().rounds && isOver(save().rounds[subject]!)) update((s) => { delete s.rounds[subject]; });
-  const sv = save(), today = dayOf(Date.now()), test = testOf(), days = streak(sv.days, today), { name, face } = look(), who = faceOf(face), trouble = problem();
-  const begin = async (level: ExamLevel) => { if (await mayReplace('להתחיל מבחן חדש')) { beginExam(test!, level); go('exam/0'); } };
+  const sv = save(), today = dayOf(Date.now()), test = testOf()!, days = streak(sv.days, today), { name, face } = look(), who = faceOf(face), trouble = problem();
+  const begin = async (level: ExamLevel) => { if (await mayReplace('להתחיל מבחן חדש')) { beginExam(test, level); go('exam/0'); } };
 
   const head = `<header class="hello"><button class="me" data-go="me" aria-label="הדמות שלי">${avatar(who, 54)}</button><div><h1>היי${name ? ` ${escapeHtml(name)}` : ''}!</h1><p>כיף לראות אותך</p></div>${days ? `<span class="streak">${icon.sun} ${days === 1 ? 'יום אחד' : `${days} ימים`}</span>` : ''}</header>
     ${trouble ? `<p class="trouble" role="alert">${PROBLEMS[trouble]}</p>` : ''}
@@ -48,11 +49,7 @@ export function home(): Screen {
   const on = { subject: (b: HTMLElement) => { setSubject(b.dataset.v as Subject); render(); }, same: () => { void begin('same'); }, hard: () => { void begin('hard'); },
     mixed: () => { beginRound({ mode: 'mixed' }); go('practice'); }, warmup: () => { beginRound({ mode: 'warmup' }); go('practice'); } };
 
-  if (!test) {
-    const site = `${import.meta.env.BASE_URL}../`;
-    return { on, html: `<main class="screen home">${head}<section class="card elsewhere">${avatar(who, 96)}<h2>האנגלית עוד באתר הקודם</h2><p>בקרוב היא תעבור גם לכאן.</p></section>
-      <a class="btn primary" href="${site}${pupil() === 'g3' ? 'english.html' : 'exams.html'}">לאנגלית ${icon.next}</a>${stamp()}</main>` };
-  }
+  if (subject === 'english') void keepAll(getMe()!.pupil);
 
   const topics = Object.keys(test.topics), mine = topics.filter((t) => topicKey(test, t) in sv.earned);
   const running = openAttempt(sv, subject), fix = fixRow(sv, subject, today), done = closed(sv, subject).length;

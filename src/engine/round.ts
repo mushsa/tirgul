@@ -1,8 +1,7 @@
 /** Quick practice: a few questions to solve in the head, with an answer right away. */
 import { findVersion, remember, type History } from './exam.ts';
 import { grade } from './grade.ts';
-import { build } from './question.ts';
-import { plainText } from './text.ts';
+import { build, subjectOf } from './question.ts';
 import { dayOf } from './rewards.ts';
 import { isDue, practised, recall, type Outcome, type SkillState } from './skills.ts';
 import type { Answer, Item, Kind, Skill, Subject, TestDef } from './types.ts';
@@ -122,7 +121,7 @@ export const canPlay = (r: Round, kinds: Kind[]): boolean => r.items.every((i) =
 export function recallMistakes(states: States, test: TestDef, wrong: Item[], now: number): void {
   const kinds = practiceKinds(test);
   for (const s of test.skills ?? []) {
-    const hit = wrong.some((i) => s.kinds.includes(i.id) && (!s.only?.[i.id] || s.only[i.id]!.test(plainText(build(kinds.find((k) => k.id === i.id)!, i.seed).text))));
+    const hit = wrong.some((i) => s.kinds.includes(i.id) && (!s.only?.[i.id] || s.only[i.id]!.test(subjectOf(build(kinds.find((k) => k.id === i.id)!, i.seed)))));
     if (hit) states[s.id] = recall(states[s.id], dayOf(now), now);
   }
 }

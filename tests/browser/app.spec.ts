@@ -188,18 +188,17 @@ test('a new exam asks before closing an open one', async ({ page }) => {
   await expect.poll(async () => (await stored(page, 'g3')).attempts.map((a) => [a.level, a.status])).toEqual([['same', 'abandoned'], ['hard', 'open']]);
 });
 
-test('two grades on one device stay apart, and English leads to the old page', async ({ page }) => {
+test('two grades on one device stay apart, also in English', async ({ page }) => {
   await enter(page, 'g3', NAME);
   await button(page, 'אנגלית').click();
-  await expect(page.getByRole('link', { name: 'לאנגלית' })).toHaveAttribute('href', /english\.html$/);
+  await expect(page.locator('.next-test')).toContainText('5 נושאים');
   await button(page, 'הדמות שלי').click();
   await button(page, /לעבור לכיתה ה/).click();
   await expect(page.locator('[data-input=name]')).toHaveValue('');
   await button(page, 'מתחילות').click();
   await expect(page.locator('.next-test')).toContainText('4 נושאים');
   await button(page, 'אנגלית').click();
-  await page.getByRole('link', { name: 'לאנגלית' }).click();
-  await expect(page).toHaveURL(`${SITE}exams.html`);
+  await expect(page.locator('.next-test')).toContainText('5 נושאים');
   await page.goto(APP);
   await button(page, 'הדמות שלי').click();
   await button(page, /לעבור לכיתה ג/).click();

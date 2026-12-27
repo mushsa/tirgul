@@ -4,7 +4,10 @@ import '../src/ui/base.css';
 import { allTests } from '../content/index.ts';
 import { build } from '../src/engine/question.ts';
 import type { Question } from '../src/engine/types.ts';
-import { questionHtml } from '../src/ui/question-view.ts';
+import { rightHtml } from '../src/ui/answer-view.ts';
+import '../src/ui/app.css';
+import { speak } from '../src/speech/speech.ts';
+import { questionHtml, soundHtml } from '../src/ui/question-view.ts';
 
 const params = new URLSearchParams(location.search);
 const state = { test: params.get('test') ?? allTests[0]!.id, topic: params.get('topic') ?? '', id: params.get('id') ?? '', seed: Number(params.get('seed') ?? 1), skill: params.get('skill') ?? '', only: params.get('only') ?? '' };
@@ -18,6 +21,7 @@ function answerHtml(q: Question): string {
     case 'num': return line(q.answer.toLocaleString('en-US'));
     case 'frac': return line(q.answer.join('/'));
     case 'str': return line(q.accept.join(' / '));
+    case 'order': return `${line(rightHtml(q))}<p>אריחים: ${q.bank.map((t) => `<span class="chip" dir="ltr">${t.html}</span>`).join(' ')}</p>`;
     case 'text': return line(`${q.model} (כתיבה חופשית, לא נכנסת לציון)`);
   }
 }
@@ -37,7 +41,7 @@ function render(): void {
   document.querySelector('#list')!.innerHTML = kinds.map((k) => {
     const q = build(k, `view${state.seed}`);
     return `<article data-kind="${k.id}"><div class="meta"><b dir="ltr">${k.id}</b><span>${test.topics[k.topic]}</span><span>רמה ${k.level}</span>${k.notebook ? '<span>מחברת</span>' : ''}${basics.includes(k) ? `<span>תרגול בלבד${test.basicsStage === 'review' ? ', מחכה לאישור' : ''}</span>` : ''}${q.listen ? '<span>האזנה</span>' : ''}</div>
-      ${questionHtml(q)}${answerHtml(q)}<details><summary>רמזים ופתרון</summary><ol>${q.hints.map((h) => `<li>${h}</li>`).join('')}</ol><p>${q.solution}</p></details></article>`;
+      ${questionHtml(q)}${answerHtml(q)}<details><summary>רמזים ופתרון</summary><ol>${q.hints.map((h) => `<li>${h}</li>`).join('')}</ol><p>${q.solution}</p>${q.say ? soundHtml(q.say) : ''}</details></article>`;
   }).join('');
   history.replaceState(null, '', `?${new URLSearchParams({ test: test.id, topic: state.topic, id: state.id, seed: String(state.seed), skill: state.skill, only: state.only })}`);
 }
@@ -47,6 +51,6 @@ document.addEventListener('change', (e) => {
   if (key === 'test') { state.test = el.value; state.topic = state.skill = ''; } else if (key === 'topic' || key === 'id' || key === 'skill' || key === 'only') state[key] = el.value; else return;
   render();
 });
-document.addEventListener('click', (e) => { if ((e.target as HTMLElement).id === 'again') { state.seed++; render(); } });
+document.addEventListener('click', (e) => { const say = (e.target as HTMLElement).closest<HTMLElement>('[data-act=say]'); if (say) void speak(say.dataset.text ?? '', say.dataset.v === 'slow', say); if ((e.target as HTMLElement).id === 'again') { state.seed++; render(); } });
 render();
 document.body.dataset.ready = 'yes';

@@ -30,3 +30,12 @@ export const gCan = (p: Person, v: string) => ({ en: `${p[0]} can ${v}.`, he: `$
 export const gHas = (p: Person, t: Thing) => ({ en: `${p[0]} has ${t[0]}.`, he: `${p[2]} יש ${t[1]}.` });
 export const gOthers = (r: Rng, w: string, pool: readonly string[], n: number): string[] => { const out: string[] = []; for (const x of r.shuffle(pool)) { if (out.length === n) break; if (x !== w && gHe(x) !== gHe(w) && !out.some(o => gHe(o) === gHe(x))) out.push(x); } return out; };
 export const CAN_HAS_HINT = 'can פירושו "יכול" או "יכולה". has פירושו "יש לו" או "יש לה".';
+/** Word groups of the unit. A new unit adds its words here and in GE. */
+export const GROUPS = {
+  family: ['mom', 'dad', 'grandma', 'grandpa', 'brother', 'sister', 'aunt', 'uncle', 'baby'],
+  actions: ['run', 'swim', 'drink', 'eat', 'fly', 'sing', 'dance', 'sleep', 'walk', 'stop', 'wait', 'listen', 'jump', 'wake up', 'stand up', 'sit down', 'ride a bike', 'take pictures'],
+  food: ['orange', 'noodles', 'milk', 'apple', 'apple juice', 'orange juice'],
+  things: ['dog', 'fish', 'gorilla', 'box', 'tap', 'pan', 'bat', 'bike'],
+};
+export type Group = keyof typeof GROUPS;
+export const groupOf = (w: string): string => (Object.keys(GROUPS) as Group[]).find((g) => GROUPS[g].includes(w)) ?? '';

@@ -80,7 +80,7 @@ export function wav({ samples, rate }) {
 }
 
 /** Writes a small mono m4a with the Mac's own converter. */
-export function m4a(clip, file, bitrate = 48000) {
+export function m4a(clip, file, bitrate = 32000) {
   const dir = mkdtempSync(join(tmpdir(), 'voice-')), w = join(dir, 'a.wav');
   try { writeFileSync(w, wav(clip)); execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', String(bitrate), '-c', '1', w, file]); } finally { rmSync(dir, { recursive: true }); }
 }
@@ -93,8 +93,15 @@ export async function hear({ samples, rate }) {
   return (await asr(at16)).text.trim();
 }
 
-/** One clip, ready to save. Recorded slowly, single words get a stray sound in front ("a swim"), so they are recorded at normal speed and slowed down. */
+const plain = (s) => s.toLowerCase().replace(/[^a-z' ]/g, '').trim();
+export const matches = (heard, text) => plain(heard) === plain(text);
+
+/**
+ * One clip, ready to save. Recorded slowly, the voice sometimes adds a stray sound in front ("a swim"). So single words are
+ * recorded at normal speed and slowed down, and so is any sentence whose slow recording is not heard as it is written.
+ */
 export async function render(text, voice, slow = false) {
   if (!slow) return clean(await speak(text, voice, 1));
-  return clean(text.includes(' ') ? await speak(text, voice, 0.75) : stretch(await speak(text, voice, 1), 0.75));
+  if (text.includes(' ')) { const c = clean(await speak(text, voice, 0.75)); if (matches(await hear(c), text)) return c; }
+  return clean(stretch(await speak(text, voice, 1), 0.75));
 }

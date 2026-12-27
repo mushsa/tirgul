@@ -20,6 +20,13 @@ export function build(kind: Kind, seed: string): Question {
     const keyed = made.options.map((o, i) => ({ ...o, key: `o${i}` }));
     return { ...meta, ...made, options: makeRng(`${seed}:shuffle:${kind.id}`).shuffle(keyed) } as Question;
   }
+  if ('tiles' in made) {
+    const all = [...made.tiles, ...(made.extra ?? [])].map((html, i) => ({ html, key: `t${i}` })), rng = makeRng(`${seed}:shuffle:${kind.id}`);
+    let bank = rng.shuffle(all);
+    // Never handed over already in order.
+    for (let i = 0; i < 20 && made.tiles.every((t, k) => bank[k]!.html === t); i++) bank = rng.shuffle(all);
+    return { ...meta, ...made, bank } as Question;
+  }
   return { ...meta, ...made } as Question;
 }
 
@@ -30,6 +37,7 @@ function rightAnswer(q: Question): string {
     case 'num': return String(q.answer);
     case 'frac': return q.answer.join('/');
     case 'str': return JSON.stringify(q.accept);
+    case 'order': return plainText(q.tiles.join('~'));
     case 'text': return '';
   }
 }
@@ -42,6 +50,9 @@ export function signature(q: Question): string {
   const s = [q.id, plainText(q.text), q.listen ?? '', plainText(q.svg ?? ''), rightAnswer(q)].join('|');
   return `${q.id}.${hashSeed(s).toString(36)}${hashSeed(s, 0x9e3779b9).toString(36).padStart(7, '0')}`;
 }
+
+/** What a skill's `only` is matched against. */
+export const subjectOf = (q: Question): string => `${plainText(q.text)}${q.tag ? ` #${q.tag}` : ''}`;
 
 export function buildAll(kinds: Kind[], items: Item[]): Question[] {
   const byId = new Map(kinds.map((k) => [k.id, k]));

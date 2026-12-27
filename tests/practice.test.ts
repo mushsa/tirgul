@@ -4,8 +4,7 @@ import { allTests } from '../content/index.ts';
 import { bankOf, startExam, submit } from '../src/engine/attempt.ts';
 import { newHistory } from '../src/engine/exam.ts';
 import { perfectAnswer } from '../src/engine/grade.ts';
-import { build, buildAll, signature } from '../src/engine/question.ts';
-import { plainText } from '../src/engine/text.ts';
+import { build, buildAll, signature, subjectOf } from '../src/engine/question.ts';
 import { award, dayOf, daysBetween, streak } from '../src/engine/rewards.ts';
 import { makeRng } from '../src/engine/rng.ts';
 import { check, dueSkills, isReturn, practiceKinds, recallMistakes, ROUND, startRound, WARMUP, type Plan, type States } from '../src/engine/round.ts';
@@ -17,8 +16,8 @@ import { ME_KEY, readMe, writeMe } from '../src/storage/me.ts';
 import { exportText } from '../src/storage/transfer.ts';
 import { STICKERS } from '../src/ui/art.ts';
 
-const ready = allTests.filter((t) => t.stage === 'ready');
-const g3 = ready.find((t) => t.id === 'g3-math')!, g5 = ready.find((t) => t.pupil === 'g5')!;
+const ready = allTests.filter((t) => t.stage !== 'short');
+const g3 = ready.find((t) => t.id === 'g3-math')!, g5 = ready.find((t) => t.pupil === 'g5' && t.subject === 'math')!;
 const sig = (t: TestDef, i: Item) => signature(build(practiceKinds(t).find((k) => k.id === i.id)!, i.seed));
 
 describe.each(ready)('$id: practice', (test) => {
@@ -28,16 +27,20 @@ describe.each(ready)('$id: practice', (test) => {
     let now = 1;
     for (let e = 0; e < 12; e++) {
       for (let n = 0; n < 5; n++) {
-        const r = startRound(save.history.math, save.skills.math, test, { mode: 'mixed' }, 'r', now++, random);
+        const r = startRound(save.history[test.subject], save.skills[test.subject], test, { mode: 'mixed' }, 'r', now++, random);
         expect(r.items).toHaveLength(ROUND);
         expect(r.items.filter((i) => practiceKinds(test).find((k) => k.id === i.id)!.notebook)).toEqual([]);
         add(r.items);
         const before = r.items.slice();
-        check(r, 'nonsense', 0, save.history.math, save.skills.math, test, now++, random);
+        check(r, 'nonsense', 0, save.history[test.subject], save.skills[test.subject], test, now++, random);
         add(r.items.filter((i) => !before.includes(i)));
       }
       add(startExam(save, test, e % 2 ? 'hard' : 'same', `e${e}`, now++, random).items);
     }
+  });
+  it('no sticker is given in two subjects', () => {
+    const mine = ready.filter((t) => t.pupil === test.pupil).flatMap((t) => Object.values(t.stickers ?? {}));
+    expect(new Set(mine).size).toBe(mine.length);
   });
   it('every topic has a sticker of its own', () => {
     const names = Object.keys(test.topics).map((t) => test.stickers?.[t]);
@@ -105,14 +108,14 @@ describe('the map of skills', () => {
     expect(st.tables34!.stars).toBe(1);
   });
   it('each way to practise asks what it says', () => {
-    for (const test of [g3, g5]) {
+    for (const test of ready) {
       const kinds = practiceKinds(test), random = makeRng('plans').next, st: States = {};
       const run = (plan: Plan) => startRound(newHistory(), st, test, plan, 'r', day(0), random);
       for (const s of test.skills!) {
         const r = run({ mode: 'skill', id: s.id });
         expect(new Set(r.skills)).toEqual(new Set([s.id]));
         expect(new Set(r.items.map((i) => sig(test, i))).size).toBe(ROUND);
-        for (const i of r.items) if (s.only?.[i.id]) expect(plainText(build(kinds.find((k) => k.id === i.id)!, i.seed).text)).toMatch(s.only[i.id]!);
+        for (const i of r.items) if (s.only?.[i.id]) expect(subjectOf(build(kinds.find((k) => k.id === i.id)!, i.seed))).toMatch(s.only[i.id]!);
       }
       for (const t of Object.keys(test.topics)) expect(run({ mode: 'topic', id: t }).skills.every((id) => test.skills!.find((s) => s.id === id)!.topic === t)).toBe(true);
       const w = run({ mode: 'warmup' });
@@ -125,7 +128,7 @@ describe('the map of skills', () => {
       expect(new Set(run({ mode: 'weak' }).skills)).toEqual(new Set([weak]));
     }
   });
-  it.each([g3, g5])('$id: sixty days', (test) => {
+  it.each(ready)('$id: sixty days', (test) => {
     const h = newHistory(), st: States = {}, random = makeRng(`sixty:${test.id}`).next, kinds = practiceKinds(test), WEAK = test.skills![1]!.id;
     const asked: Record<string, number> = {}, late: Record<string, number> = {}, seen = new Set<string>(), again: string[] = [];
     for (let d = 0; d < 60; d++) for (let n = 0; n < 2; n++) {
