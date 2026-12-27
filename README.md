@@ -6,11 +6,13 @@ A static home-study site: exams and short practice rounds for upcoming school te
 - `src/storage/` saved progress per pupil, export and import, reading what the old site left on the device
 - `src/app/` the screens, the address after `#` that picks one, and what they share
 - `src/ui/` design tokens and rendering
-- `content/` question kinds, one folder per school test, `shared/` for the question bank; `content/index.ts` lists what the checks cover
+- `content/` question kinds, one folder per school test, `shared/` for the question bank; `content/index.ts` lists them, oldest first; `content/approved.json` lists the kinds the owner approved
 - `legacy/` the previous pages, published unchanged at the site root
 - `tools/` build steps, privacy scan, dev harness
 - `content/shared/*/basics.ts` questions for quick practice and the skills on the map
 - `design/bank.html` dev only: shows every question kind with its answer; `?only=new` shows only the kinds made for quick practice
+
+A new school test starts with the `new-test` skill in Claude Code: `/new-test`. The site shows the nearest test that is still ahead.
 
 The new app is published under `/tirgul/next/` until it replaces the old pages.
 
@@ -22,6 +24,10 @@ The new app is published under `/tirgul/next/` until it replaces the old pages.
 | `npm run dev` | Dev server |
 | `npm run build` | Builds the site into `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4310/tirgul/next/ |
+| `npm run intake -- inbox/<folder>` | Turns scans and photos into upright pages in order, on this Mac only |
+| `npm run new-test -- <grade> <subject> <name> --title "…"` | An empty school test, last in the list |
+| `npm run review -- [test id]` | One page with every question kind that waits for the owner: `tools/out/review.html` |
+| `npm run approve -- <test id> all` | Writes down that the owner approved them |
 | `npm run voice` | Records the English sentences with a local voice, on the owner's Mac only. See `tools/voice/README.md` |
 | `npm run capacity` | How many full exams each test holds before its questions run out |
 | `npm run legacy-data` | Rebuilds the list that converts progress saved by the old site. Only needed if `legacy/` changes |

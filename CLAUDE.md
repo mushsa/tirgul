@@ -16,4 +16,7 @@
 - One main button (`.btn.primary`) per screen, everything tappable at least 48 px.
 - Division is written `:`. No timers, no pressure language.
 - `legacy/` is published unchanged at the site root; the girls have those links. Edits there come only from the old project's build.
+- New school material goes through the `new-test` skill (`.claude/skills/new-test/`). A new test is added last in `content/index.ts`; old ones stay. The site shows the nearest one still ahead (`src/engine/current.ts`).
+- `content/approved.json` lists the kinds the owner approved; the live build refuses any other. Add to it only with `npm run approve`, and only after the owner approved those very kinds.
+- Reading passages and picture description are built only for a new test that needs them, with a plan of their own.
 - Run `npm test` before saying something is done.

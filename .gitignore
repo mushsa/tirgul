@@ -7,7 +7,8 @@ inbox/
 private/
 PROJECT_BRIEF.md
 .DS_Store
-.claude/
+.claude/*
+!.claude/skills/
 
 # Voice models, downloaded by hand (tools/voice/README.md)
 tools/voice/models/
