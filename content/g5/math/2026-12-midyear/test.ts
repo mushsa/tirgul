@@ -7,5 +7,5 @@ export const g5Math: TestDef = {
   quota: { numbers: 10, fractions: 9, geometry: 7, data: 1 },
   stickers: { numbers: 'rocket', fractions: 'pizza', geometry: 'kite', data: 'lens' },
   kinds: [...numbers, ...fractions, ...geometry, ...data],
-  basics: basicsG5, basicsStage: 'review', skills: skillsG5,
+  basics: basicsG5, basicsStage: 'ready', skills: skillsG5,
 };
