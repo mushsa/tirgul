@@ -6,6 +6,7 @@ import { perfectAnswer } from '../../src/engine/grade.ts';
 import { build } from '../../src/engine/question.ts';
 import type { Item, Pupil, Question } from '../../src/engine/types.ts';
 import type { Stored } from '../../src/storage/save.ts';
+import { clipName } from '../../src/speech/clips.ts';
 import { test } from './touch.ts';
 
 const APP = 'http://127.0.0.1:4311/tirgul/next/';
@@ -201,3 +202,42 @@ for (const colorScheme of ['light', 'dark'] as const) for (const [width, height]
     expect(bad).toEqual([]);
   });
 }
+
+test.describe('with the real recordings', () => {
+  test.use({ serviceWorkers: 'allow' });
+  /** The page's own log of what was played, without replacing any file. */
+  const listen = (page: Page) => page.addInitScript(() => {
+    const w = window as unknown as { log: Log }; w.log = { played: 0, said: [] };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { this.addEventListener('ended', () => { if (this.src.startsWith('blob:') && this.duration > 0.3) w.log.played++; }, { once: true }); return play.call(this); };
+  });
+  test('Safari plays them, normal and slow', async ({ page, browserName }) => {
+    test.skip(browserName !== 'webkit', 'the free Chromium cannot play AAC');
+    await listen(page);
+    await page.goto(APP);
+    await page.locator('[data-act=grade][data-v=g3]').click();
+    await button(page, 'מתחילות').click();
+    await show(page, 'g3', 'hl4', 'picture');
+    await button(page, 'להשמיע').click();
+    await expect.poll(async () => (await log(page)).played).toBe(1);
+    await button(page, 'לאט').click();
+    await expect.poll(async () => (await log(page)).played).toBe(2);
+  });
+  test('all recordings of the grade are kept for use offline, apart from the app', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'offline mode with a service worker is only supported in Chromium');
+    await page.goto(APP);
+    await page.locator('[data-act=grade][data-v=g3]').click();
+    await button(page, 'מתחילות').click();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    const kept = () => page.evaluate(async () => (await (await caches.open('tirgul-voice')).keys()).length);
+    expect(await kept()).toBe(0); // math alone downloads no sound
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await button(page, 'אנגלית').click();
+    const all = await page.evaluate(async () => (await (await fetch('voice/list.json')).json() as Record<string, string[]>).g3!.length);
+    await expect.poll(kept, { timeout: 20000 }).toBe(all);
+    await context.setOffline(true);
+    const q = await show(page, 'g3', 'hv1', 'food');
+    const sizes = await page.evaluate(async (names) => Promise.all(names.map(async (n) => (await (await caches.match(`/tirgul/next/voice/${n}`))!.arrayBuffer()).byteLength)), [clipName(q.listen!, false), clipName(q.listen!, true)]);
+    expect(Math.min(...sizes)).toBeGreaterThan(1500);
+  });
+});

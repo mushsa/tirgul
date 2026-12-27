@@ -93,15 +93,24 @@ export async function hear({ samples, rate }) {
   return (await asr(at16)).text.trim();
 }
 
-const plain = (s) => s.toLowerCase().replace(/[^a-z' ]/g, '').trim();
+/** The recogniser writes 10 for "ten" and "they are" for "they're": the same words. */
+const SAME = { 10: 'ten', 11: 'eleven', 12: 'twelve', read: 'red', "they're": 'they are' };
+const plain = (s) => s.toLowerCase().replace(/[^a-z0-9' ]/g, '').trim().split(/\s+/).map((w) => SAME[w] ?? w).join(' ');
 export const matches = (heard, text) => plain(heard) === plain(text);
 
 /**
- * One clip, ready to save. Recorded slowly, the voice sometimes adds a stray sound in front ("a swim"). So single words are
- * recorded at normal speed and slowed down, and so is any sentence whose slow recording is not heard as it is written.
+ * One clip, ready to save: the first of a few tries that is heard as it is written, or else the plain one.
+ * Recorded slowly, the voice sometimes adds a stray sound in front ("a swim"), so single words are recorded at
+ * normal speed and slowed down, and so is any sentence whose slow recording is not heard right.
  */
 export async function render(text, voice, slow = false) {
-  if (!slow) return clean(await speak(text, voice, 1));
-  if (text.includes(' ')) { const c = clean(await speak(text, voice, 0.75)); if (matches(await hear(c), text)) return c; }
-  return clean(stretch(await speak(text, voice, 1), 0.75));
+  let first;
+  const tries = [1, 0.94, 0.88, 1.05, 0.82, 0.97, 0.91, 0.78, 1.1].map((speed) => async () => { const a = await speak(text, voice, speed); return clean(slow ? stretch(a, Math.min(1, 0.75 / speed)) : a); });
+  if (slow && text.includes(' ')) tries.unshift(async () => clean(await speak(text, voice, 0.75)));
+  for (const make of tries) {
+    const c = await make();
+    if (matches(await hear(c), text)) return c;
+    if (!slow || !text.includes(' ') || first !== undefined) first ??= c; else first = null;
+  }
+  return first;
 }

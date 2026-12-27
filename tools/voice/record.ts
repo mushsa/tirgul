@@ -14,6 +14,8 @@ import { hear, m4a, matches, render } from './lib.mjs';
 const SEEDS = 6000, arg = (name: string) => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]!; };
 /** Words the voice says badly, spelled the way they should sound. Changing one means deleting its file and recording again. */
 const SAY: Record<string, string> = {};
+/** Dana as in Hebrew, not "Dayna": the voice says Donna that way. */
+const spelled = (text: string) => SAY[text] ?? text.replaceAll('Dana', 'Donna');
 
 const lists: Record<string, string[]> = {}, texts = new Set<string>();
 for (const t of allTests.filter((x) => x.subject === 'english')) {
@@ -31,12 +33,12 @@ console.log(`${VOICE}: ${texts.size} texts, ${todo.length} clips to record`);
 const bad: string[] = [], started = Date.now();
 let bytes = 0;
 for (const { text, slow, file } of todo) {
-  const clip = await render(SAY[text] ?? text, VOICE, slow), seconds = clip.samples.length / clip.rate;
+  const clip = await render(spelled(text), VOICE, slow), seconds = clip.samples.length / clip.rate;
   if (clip.rms < 0.05 || seconds < 0.3 || seconds > 2 + text.length * 0.2) bad.push(`${text} | ${slow ? 'slow' : 'normal'} | ${seconds.toFixed(2)}s, loudness ${clip.rms.toFixed(3)}`);
   m4a(clip, file);
   bytes += statSync(file).size;
   const heard = await hear(clip);
-  if (!matches(heard, text)) bad.push(`${text} | ${slow ? 'slow' : 'normal'} | heard: ${heard}`);
+  if (!matches(heard, spelled(text))) bad.push(`${text} | ${slow ? 'slow' : 'normal'} | heard: ${heard}`);
 }
 if (!sample && of === 1) {
   writeFileSync(join(dir, 'list.json'), JSON.stringify(lists));

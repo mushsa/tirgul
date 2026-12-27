@@ -3,7 +3,7 @@ import { hashSeed } from '../engine/rng.ts';
 import type { Question } from '../engine/types.ts';
 
 /** A name from tools/voice. Changing it gives every recording a new file name. */
-export const VOICE = 'af_heart';
+export const VOICE = 'af_bella';
 
 /** One recording per sentence. A longer text plays several, so "run. swim. sing." needs three words, not every combination. */
 export const pieces = (text: string): string[] => text.split(/(?<=[.?!])\s+/).map(piece).filter(Boolean);
