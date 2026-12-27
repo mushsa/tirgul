@@ -5,22 +5,38 @@ on:
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: 'pages-${{ github.ref }}', cancel-in-progress: false }
+# Together the two check jobs run everything that `npm test` runs. The site goes live only when both pass.
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium-headless-shell webkit
-      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run gate:kinds
+      - run: npm run gate:exams
+      - run: npm run gate:privacy
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with: { path: dist, include-hidden-files: true }
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Browsers and their system packages are inside. The version must equal @playwright/test in package-lock.json.
+    container: { image: 'mcr.microsoft.com/playwright:v1.66.1-noble' }
+    env: { HOME: /root }
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run build
+      - run: npm run gate:browser
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, browser]
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write }
     environment: { name: github-pages, url: '${{ steps.deployment.outputs.page_url }}' }

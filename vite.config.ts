@@ -13,5 +13,6 @@ export default defineConfig({
   cacheDir: process.env.VITE_CACHE ?? 'node_modules/.vite',
   build: { outDir: 'dist/next', emptyOutDir: true },
   plugins: [{ name: 'build-stamp', transformIndexHtml: (html) => html.replaceAll('%BUILD_STAMP%', stamp) }],
-  test: { include: ['tests/*.test.ts'] },
+  // Checks over thousands of questions take a few seconds, and longer on GitHub's machines.
+  test: { include: ['tests/*.test.ts'], testTimeout: 60_000 },
 });
