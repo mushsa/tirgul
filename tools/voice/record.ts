@@ -47,4 +47,6 @@ if (!sample && of === 1) {
   for (const [p, l] of Object.entries(lists)) console.log(p, l.length, 'clips', (l.reduce((n, f) => n + readFileSync(join(dir, f)).length, 0) / 1e6).toFixed(1), 'MB');
 }
 console.log(`${todo.length} clips, ${(bytes / 1000 / Math.max(1, todo.length)).toFixed(1)} KB each, ${((Date.now() - started) / 1000 / Math.max(1, todo.length)).toFixed(2)} s each`);
+// The approval page puts these first.
+if (!sample && of === 1) { mkdirSync(join(import.meta.dirname, 'out'), { recursive: true }); writeFileSync(join(import.meta.dirname, 'out/listen.json'), JSON.stringify([...new Set(bad.map((b) => b.split(' | ')[0]!))])); }
 console.log(bad.length ? `listen to these:\n${bad.join('\n')}` : 'nothing suspicious');

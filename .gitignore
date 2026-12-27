@@ -12,3 +12,5 @@ PROJECT_BRIEF.md
 # Voice models, downloaded by hand (tools/voice/README.md)
 tools/voice/models/
 tools/voice/out/
+# The approval page
+tools/out/
