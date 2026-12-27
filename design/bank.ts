@@ -40,7 +40,7 @@ function render(): void {
     <button type="button" id="again">גרסה אחרת</button><span>${kinds.length} סוגים</span>`;
   document.querySelector('#list')!.innerHTML = kinds.map((k) => {
     const q = build(k, `view${state.seed}`);
-    return `<article data-kind="${k.id}"><div class="meta"><b dir="ltr">${k.id}</b><span>${test.topics[k.topic]}</span><span>רמה ${k.level}</span>${k.notebook ? '<span>מחברת</span>' : ''}${basics.includes(k) ? `<span>תרגול בלבד${test.basicsStage === 'review' ? ', מחכה לאישור' : ''}</span>` : ''}${q.listen ? '<span>האזנה</span>' : ''}</div>
+    return `<article data-kind="${k.id}"><div class="meta"><b dir="ltr">${k.id}</b><span>${test.topics[k.topic]}</span><span>רמה ${k.level}</span>${k.notebook ? '<span>מחברת</span>' : ''}${basics.includes(k) ? `<span>תרגול בלבד</span>` : ''}${q.listen ? '<span>האזנה</span>' : ''}</div>
       ${questionHtml(q)}${answerHtml(q)}<details><summary>רמזים ופתרון</summary><ol>${q.hints.map((h) => `<li>${h}</li>`).join('')}</ol><p>${q.solution}</p>${q.say ? soundHtml(q.say) : ''}</details></article>`;
   }).join('');
   history.replaceState(null, '', `?${new URLSearchParams({ test: test.id, topic: state.topic, id: state.id, seed: String(state.seed), skill: state.skill, only: state.only })}`);

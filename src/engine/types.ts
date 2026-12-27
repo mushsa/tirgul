@@ -101,7 +101,8 @@ export interface TestDef {
   /** About how long a full exam takes. */
   minutes: number;
   /**
-   * ready: may be shown to the girls. review: holds enough questions, the owner has not approved the new ones yet.
+   * ready: may be shown to the girls. review: holds enough questions, the owner has not approved the test yet.
+   * Each kind is approved on its own, in content/approved.json.
    * short: not enough questions. The checks demand 15 full exams per level with nothing repeated, except when short.
    */
   stage: 'ready' | 'review' | 'short';
@@ -114,7 +115,5 @@ export interface TestDef {
   kinds: Kind[];
   /** Kinds for quick practice only: they never appear in an exam. */
   basics?: Kind[];
-  /** Same meaning as stage, for the basics. */
-  basicsStage?: 'ready' | 'review';
   skills?: Skill[];
 }

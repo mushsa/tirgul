@@ -3,12 +3,13 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { allTests } from '../content/index.ts';
+import { notApproved } from './approvals.ts';
 import { listFiles } from './files.ts';
 
 const DIST = 'dist', APP = join(DIST, 'next'), LEGACY = 'legacy';
 // The app shows questions that wait for approval, so they must not leave this computer.
-const waiting = allTests.filter((t) => t.stage === 'review' || t.basicsStage === 'review').map((t) => t.id);
-if (process.env.CI && waiting.length) throw new Error(`not approved yet: ${waiting.join(', ')}`);
+const waiting = notApproved(allTests);
+if (process.env.CI && waiting.length) throw new Error(`not approved yet:\n  ${waiting.join('\n  ')}`);
 if (process.env.CI && !existsSync(join(APP, 'voice/list.json'))) throw new Error('the English recordings are missing: npm run voice');
 if (!existsSync(join(APP, 'index.html'))) throw new Error('run vite build first');
 

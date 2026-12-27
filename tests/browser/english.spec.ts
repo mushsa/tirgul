@@ -231,10 +231,17 @@ test.describe('with the real recordings', () => {
     await page.evaluate(() => navigator.serviceWorker.ready);
     const kept = () => page.evaluate(async () => (await (await caches.open('tirgul-voice')).keys()).length);
     expect(await kept()).toBe(0); // math alone downloads no sound
+    // A test that is over, and the other grade on the same iPad.
+    const other = await page.evaluate(async () => {
+      const cache = await caches.open('tirgul-voice'), name = (await (await fetch('voice/list.json')).json() as Record<string, string[]>)['g5-english']![0]!;
+      for (const n of ['0000000.m4a', name]) await cache.put(`/tirgul/next/voice/${n}`, new Response('x'));
+      return name;
+    });
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await button(page, 'אנגלית').click();
     const all = await page.evaluate(async () => (await (await fetch('voice/list.json')).json() as Record<string, string[]>)["g3-english"]!.length);
-    await expect.poll(kept, { timeout: 20000 }).toBe(all);
+    await expect.poll(kept, { timeout: 20000 }).toBe(all + 1);
+    expect(await page.evaluate(async (n) => [!!await caches.match('/tirgul/next/voice/0000000.m4a'), !!await caches.match(`/tirgul/next/voice/${n}`)], other)).toEqual([false, true]);
     await context.setOffline(true);
     const q = await show(page, 'g3', 'hv1', 'food');
     const sizes = await page.evaluate(async (names) => Promise.all(names.map(async (n) => (await (await caches.match(`/tirgul/next/voice/${n}`))!.arrayBuffer()).byteLength)), [clipName(q.listen!, false), clipName(q.listen!, true)]);
